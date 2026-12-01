@@ -89,7 +89,10 @@ const summary = Object.fromEntries(
   }),
 );
 console.log(JSON.stringify(summary, null, 2));
-writeFileSync(new URL("../docs/m2-latency.json", import.meta.url), JSON.stringify({ measuredAt: new Date().toISOString(), summary, results }, null, 2) + "\n");
+writeFileSync(
+  process.env.OUT ?? new URL("../docs/m2-latency.json", import.meta.url),
+  JSON.stringify({ measuredAt: new Date().toISOString(), measuredFrom: process.env.MEASURED_FROM, monitor: MONITOR, summary, results }, null, 2) + "\n",
+);
 const pass = results.length === RUNS * 2 && status.copiedFrom === beaAddress;
 console.log(pass ? "M2 PASS" : "M2 FAIL");
 process.exit(pass ? 0 : 1);

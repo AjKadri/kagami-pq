@@ -20,6 +20,7 @@ export async function submitCard(name: Exclude<Name, "operator">, index = 0) {
   return { name, status: res.status, ...((await res.json()) as object) };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// By file name, so that the check stays false when this is bundled into another script.
+if (process.argv[1]?.endsWith("m2-cards.ts")) {
   for (const name of ["dana", "bea", "cole"] as const) console.log(await submitCard(name));
 }

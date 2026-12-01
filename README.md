@@ -8,7 +8,7 @@ The main threat is a key swap after an account takeover: whoever holds the new k
 
 A secondary one is a copied key (one account registering another's public key). The copier cannot read anything; secrets sealed to that address become unreadable (QoreSeal hybrid mode) or are misdelivered to the key's real owner (ML-KEM-only mode). That the registry accepts a copied key was noted publicly by [Ava](https://build.qorechain.io/p/ava) ([repository](https://github.com/ramakrishnanhulk20/ava)) before this project: "The chain accepts a copy of someone else's ML-KEM key, so the demo bot refuses a guest whose key a member already publishes." We confirmed it on testnet; it is not our discovery.
 
-Status: log, monitor, safeSeal SDK and the team-vault demo work locally against testnet. The demo is not hosted yet. All personas, accounts and secrets are synthetic.
+**Live demo: https://kagami.ajkadri.dev** (no wallet needed; every attack button sends a real testnet transaction, and all visitors share one chain state). All personas, accounts and secrets are synthetic.
 
 ## Layout
 
@@ -100,12 +100,14 @@ pnpm --filter kagami-monitor start   # needs the log running; serves http://127.
 
 ## Time to alert
 
-20 scripted attacks on testnet, 2026-12-01, with the log, monitor and sender on one machine (to be re-measured from the hosted server) ([raw results with tx hashes](docs/m2-latency.json)). All 20 were flagged.
+A key swap or a copied key was flagged within 4 seconds of submitting the transaction. Measured 2026-12-01 from the server that hosts the demo, through its public HTTPS address: 20 scripted attacks on testnet, all flagged, the slowest 2.5 s after submission ([raw results with tx hashes](docs/m4-latency.json)).
 
 | Attack | Runs | From submitting the tx (min / median / max) | From the block's timestamp |
 |---|---|---|---|
-| Key swap (R1) | 10 | 1.9 / 2.6 / 3.6 s | 1.8 / 2.1 / 2.4 s |
-| Copied key (R2) | 10 | 1.7 / 2.7 / 3.3 s | 1.7 / 2.2 / 2.6 s |
+| Key swap (R1) | 10 | 1.3 / 1.9 / 2.5 s | 1.8 / 1.9 / 2.1 s |
+| Copied key (R2) | 10 | 1.2 / 1.9 / 2.5 s | 1.7 / 1.9 / 2.1 s |
+
+An earlier run with the log, monitor and sender on one laptop had a slowest case of 3.6 s ([results](docs/m2-latency.json)).
 
 ## Limits
 

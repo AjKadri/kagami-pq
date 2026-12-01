@@ -5,7 +5,7 @@ import { deriveEvmAccount, deriveNativeAccount, derivePqcCanonical, deriveUnifie
 export const NAMES = ["dana", "ade", "bea", "cole", "mallory", "operator"] as const;
 export type Name = (typeof NAMES)[number];
 
-export const SECRETS_PATH = fileURLToPath(new URL("../../.secrets/accounts.json", import.meta.url));
+export const SECRETS_PATH = process.env.ACCOUNTS_PATH ?? fileURLToPath(new URL("../../.secrets/accounts.json", import.meta.url));
 
 export function readMnemonics(): Record<Name, string> {
   return JSON.parse(readFileSync(SECRETS_PATH, "utf8"));
