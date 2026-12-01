@@ -9,7 +9,8 @@ export interface Step {
   tx?: { hash: string; height: number };
 }
 
-export const ACTIONS = ["swap", "unbound", "copy", "recover", "reset"] as const;
+// swapbea and copycole serve the guided story: Bea's account is taken over, then Cole's key is copied.
+export const ACTIONS = ["swap", "unbound", "copy", "recover", "reset", "swapbea", "copycole"] as const;
 export type Action = (typeof ACTIONS)[number];
 
 export type OnSent = (persona: PersonaId, hash: string) => void;
@@ -33,6 +34,17 @@ async function setKey(chain: DemoChain, who: PersonaId, label: DemoKeyLabel, car
   return { persona: who, what: same ? `${name} already has ${KEY_WORDS[label]}` : `${name}'s account registered ${KEY_WORDS[label]}`, tx };
 }
 
+/** Mallory registers someone else's public key, read from the chain as anyone could. */
+async function copyKey(chain: DemoChain, from: PersonaId, onSent: OnSent): Promise<Step> {
+  const source = await chain.currentKey(from);
+  const name = DEMO_PERSONAS[from].name;
+  if (!source) throw new Error(`${name} has no key to copy`);
+  const mine = await chain.currentKey("mallory");
+  if (mine?.sha3 === source.sha3) return { persona: "mallory", what: `Mallory already holds a copy of ${name}'s key` };
+  const tx = await chain.register("mallory", source.publicKey, (hash) => onSent("mallory", hash));
+  return { persona: "mallory", what: `Mallory registered a copy of ${name}'s public key`, tx };
+}
+
 export async function runAction(chain: DemoChain, action: Action, onSent: OnSent = () => {}): Promise<Step[]> {
   switch (action) {
     case "swap":
@@ -42,18 +54,21 @@ export async function runAction(chain: DemoChain, action: Action, onSent: OnSent
       return [await setKey(chain, "cole", "attacker-unbound", false, onSent)];
     case "recover":
       return [await setKey(chain, "cole", "own-1", true, onSent)];
-    case "copy": {
-      const bea = await chain.currentKey("bea");
-      if (!bea) throw new Error("Bea has no key to copy");
-      const mine = await chain.currentKey("mallory");
-      if (mine?.sha3 === bea.sha3) return [{ persona: "mallory", what: "Mallory already holds a copy of Bea's key" }];
-      return [{ persona: "mallory", what: "Mallory registered a copy of Bea's public key", tx: await chain.register("mallory", bea.publicKey, (hash) => onSent("mallory", hash)) }];
-    }
+    case "copy":
+      return [await copyKey(chain, "bea", onSent)];
+    case "copycole":
+      return [await copyKey(chain, "cole", onSent)];
+    case "swapbea":
+      return [await setKey(chain, "bea", "attacker", true, onSent)];
     case "reset": {
-      const steps: Step[] = [];
-      for (const who of ["dana", "ade", "bea", "cole"] as const) steps.push(await setKey(chain, who, "own-0", true, onSent));
-      steps.push(await setKey(chain, "mallory", "own-0", true, onSent));
-      return steps;
+      // Five different accounts, so their transactions cannot collide: run them together. Every one is
+      // allowed to finish before a failure is reported, so nothing is still sending afterwards.
+      const results = await Promise.allSettled(
+        (["dana", "ade", "bea", "cole", "mallory"] as const).map((who) => setKey(chain, who, "own-0", true, onSent)),
+      );
+      const failed = results.find((r) => r.status === "rejected");
+      if (failed) throw failed.reason;
+      return results.map((r) => (r as PromiseFulfilledResult<Step>).value);
     }
   }
 }

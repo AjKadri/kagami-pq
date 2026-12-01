@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Verdict } from "kagami-pq";
 import { DEMO_PERSONAS, demoFingerprint, type PersonaId } from "kagami-pq/demo";
 import { Anchor } from "./Anchor.js";
+import { COPY } from "./copy.js";
+import "./story.css";
 import { Radar, type Blip } from "./Radar.js";
 import { named, plainCode } from "./words.js";
 import {
@@ -22,16 +24,10 @@ const RULE: Record<string, string> = { R1: "key changed", R2: "copied key", R3: 
 
 interface Alert { id: string; rule: string; address: string; message: string; txHash: string; height: number; at: number | null; resolved?: boolean }
 
-/** The attacks beyond the guided story, which covers the swap. */
-const EXTRAS = [
+const ATTACKS = [
+  { id: "swap", title: "Swap Cole's key", note: "Mallory, with Cole's account, registers their own key and signs a card for it." },
   { id: "copy", title: "Copy Bea's key", note: "Mallory registers Bea's public key as their own." },
   { id: "unbound", title: "Add an unsigned key", note: "Cole's account registers a key with no signed card." },
-] as const;
-
-const STEPS = [
-  { label: "Share", title: "Dana shares secrets with her team", sentence: "Dana seals two secrets so that only her team can open them." },
-  { label: "Attack", title: "An attacker takes over Cole's account", sentence: "The attacker swaps Cole's encryption key for their own, with a valid signature." },
-  { label: "Compare", title: "Without KagamiPQ", sentence: "The same swapped key, sealed to with the standard call and no log." },
 ] as const;
 
 /** Who can open a secret, found by really trying with each person's keys. */
@@ -43,7 +39,7 @@ function Access({ secret }: { secret: Vault["secrets"][number] }) {
         const bad = id === "attacker" ? can : !can;
         return (
           <li key={id} className={bad ? "bad" : id === "attacker" ? "no" : "ok"}>
-            {id === "attacker" ? "Attacker" : nameOf(id)} <b>{can ? "✓ can open" : "✗ cannot"}</b>
+            {id === "attacker" ? "Mallory" : nameOf(id)} <b>{can ? "✓ can open" : "✗ cannot"}</b>
           </li>
         );
       })}
@@ -57,7 +53,7 @@ function Access({ secret }: { secret: Vault["secrets"][number] }) {
  */
 const TARGET: Record<string, { id: PersonaId; key: string; event: string; code: string; response: string }> = {
   swap: {
-    id: "cole", key: demoFingerprint("cole", "attacker"), event: "Attacker swapped Cole's key",
+    id: "cole", key: demoFingerprint("cole", "attacker"), event: "Mallory swapped Cole's key",
     code: "key-not-approved", response: "KagamiPQ blocked Cole (needs Dana's approval)",
   },
   copy: {
@@ -123,16 +119,10 @@ export function App() {
   const [typed, setTyped] = useState("");
   const [reader, setReader] = useState<PersonaId | "attacker">("bea");
   const [recovered, setRecovered] = useState(() => localStorage.getItem("kagami-cole-recovered") === "1");
-  /** The guided story: which step is on screen, and what each one has produced. */
-  const [step, setStep] = useState(0);
-  const [reached, setReached] = useState(0);
-  const [sealed, setSealed] = useState(false);
-  const [attack, setAttack] = useState<{ result?: Result; blocked?: boolean; done: boolean; rotated?: boolean }>({ done: false });
-  const [compared, setCompared] = useState<"reads" | "stale" | null>(null);
-  const [extrasOpen, setExtrasOpen] = useState(false);
   /** Set once new secrets are sealed after an approval: the older ones still leave Cole out. */
   const [resealed, setResealed] = useState(false);
   const [approvingIn, setApprovingIn] = useState<"extras" | "details">("details");
+  const [comparison, setComparison] = useState<string | null>(null);
   const vaultRef = useRef(vault);
   vaultRef.current = vault;
 
@@ -240,67 +230,21 @@ export function App() {
       await send(action, (result) => setResults(({ reset, ...all }) => ({ ...all, [action]: result })));
     });
 
-  const restart = () => {
-    setStep(0);
-    setReached(0);
-    setSealed(false);
-    setAttack({ done: false });
-    setCompared(null);
-    setResults({});
-    setApproving(null);
-    setResealed(false);
-  };
+  const compare = () =>
+    act("compare", async () => {
+      const r = await sealWithoutLog(vaultRef.current, "cole");
+      setComparison(r.attackerReads
+        ? "Sealed by address alone, with no log check: the new value went to the thief's key, and Mallory can read it."
+        : `Sealed by address alone: ${r.ownerReads ? "only Cole can read it" : "neither Cole's usual keys nor Mallory can read it"}.`);
+    });
 
   const startOver = () =>
     act("reset", async () => {
-      const result = await send("reset", () => {});
-      if (!landed(result)) throw new Error(result.text);
-      restart();
-    });
-
-  const sealStep = () =>
-    act("seal-story", async () => {
-      setSealed(false);
-      // Someone else may have left the shared demo mid-attack: put it back before telling the story.
-      const now = await checkAddresses(newVault(), MEMBERS);
-      if (MEMBERS.some((id) => !now.get(id)!.ok)) {
-        const result = await send("reset", () => {});
-        if (!landed(result)) throw new Error(result.text);
-        for (let i = 0; i < 20 && !(await checkAddresses(newVault(), ["cole"])).get("cole")!.ok; i++) await new Promise((r) => setTimeout(r, 700));
-      }
-      let next = newVault();
-      update(next);
-      for (const name of SECRETS) next = await rotate(next, name);
-      update(next);
-      if (next.secrets.length !== SECRETS.length || next.secrets.some((s) => s.sealedTo.length !== MEMBERS.length)) {
-        throw new Error("not everyone passed the checks just now; try again in a few seconds");
-      }
-      setAttack({ done: false });
-      setCompared(null);
-      setSealed(true);
-      setReached((r) => Math.max(r, 1));
-    });
-
-  const attackStep = () =>
-    act("attack-story", async () => {
-      const result = await send("swap", (r) => setAttack({ result: r, done: false }));
-      if (!landed(result)) return;
-      // Say what happened as soon as it is known; the rotation that follows takes a few more seconds.
-      const blocked = result.text.includes(TARGET.swap!.response);
-      setAttack({ result, blocked, done: true });
-      void refresh();
-      // Dana rotates both secrets, so the block can be seen to hold.
-      let next = vaultRef.current;
-      for (const name of SECRETS) next = await rotate(next, name);
-      update(next);
-      setAttack({ result, blocked, done: true, rotated: true });
-      setReached((r) => Math.max(r, 2));
-    });
-
-  const compareStep = () =>
-    act("compare", async () => {
-      const r = await sealWithoutLog(vaultRef.current, "cole");
-      setCompared(r.attackerReads ? "reads" : "stale");
+      setResults({});
+      setComparison(null);
+      setApproving(null);
+      setResealed(false);
+      await send("reset", (result) => setResults({ reset: result }));
     });
 
   const sealAll = (names: string[]) =>
@@ -321,7 +265,7 @@ export function App() {
   const approvePanel = (where: "extras" | "details") => approving && approvingIn === where && (
     <div className="approve">
       <h3>Approve {nameOf(approving)}'s new key?</h3>
-      <p>Call {nameOf(approving)} on a channel the account thief does not control and ask them to read the first 8 characters of their key fingerprint.</p>
+      <p>Call {nameOf(approving)} on a channel Mallory does not control and ask them to read the first 8 characters of their key fingerprint.</p>
       <p>Key on chain: <code>{approvalKey ? fp(approvalKey) : "…"}</code></p>
       {approving === "cole" && <p className="device">Cole's own device says: <code>{fp(colesOwn)}</code></p>}
       <label>What {nameOf(approving)} read to you <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="first 8 characters" /></label>
@@ -358,95 +302,23 @@ export function App() {
       <section className="hero">
         <Radar blips={blips} />
         <div className="pitch">
-          <h1>A swapped encryption key is caught <em>before</em> anything is sealed to it.</h1>
-
-          <ol className="progress" aria-label="Progress">
-            {STEPS.map((item, i) => (
-              <li key={item.label} className={i === step ? "now" : i < reached || (i === 2 && compared === "reads") ? "past" : ""}>
-                <button className="dot" onClick={() => setStep(i)} disabled={i > reached || !!busy} aria-current={i === step ? "step" : undefined}>
-                  <b>{i + 1}</b>{item.label}
-                </button>
-              </li>
-            ))}
-          </ol>
-
-          <div className="story" data-step={step + 1}>
-            <h2 className="step-title">{STEPS[step]!.title}</h2>
-            <p className="sentence">{STEPS[step]!.sentence}</p>
-            {error && <p className="error" role="alert">{error}</p>}
-
-            {step === 0 && (
-              !sealed ? (
-                <button className="primary calm" onClick={sealStep} disabled={!!busy} aria-busy={working("seal-story")}>
-                  {working("seal-story") ? <>{spinner}Sealing…</> : <>Seal the secrets<span className="arrow" aria-hidden="true">→</span></>}
-                </button>
-              ) : (
-                <>
-                  <p className="verdict good" role="status">Sealed in your browser. The team can open them; nobody else can.</p>
-                  {secret && <Access secret={secret} />}
-                  <button className="primary" onClick={() => setStep(1)}>Next: the attack<span className="arrow" aria-hidden="true">→</span></button>
-                </>
-              )
-            )}
-
-            {step === 1 && (
-              !attack.done ? (
-                <>
-                  <button className="primary" onClick={attackStep} disabled={!!busy || !sealed} aria-busy={working("attack-story")}>
-                    {working("attack-story") ? <>{spinner}Sending…</> : <>Run the attack<span className="arrow" aria-hidden="true">→</span></>}
-                  </button>
-                  <Outcome result={attack.result} />
-                </>
-              ) : (
-                <>
-                  <p className="verdict bad" role="status">
-                    {attack.blocked ? "KagamiPQ blocked Cole: his key changed. Dana must approve it." : attack.result?.text}
-                  </p>
-                  <p className="proofline">
-                    {attack.result?.height ? <>Real transaction, succeeded in block {attack.result.height}</> : "The swap was already on chain"}
-                    {attack.result?.tx && <> · <a href={EXPLORER_TX(attack.result.tx)} target="_blank" rel="noreferrer">tx {attack.result.tx.slice(0, 12)}…</a></>}
-                  </p>
-                  <p className="after">{attack.rotated ? "Dana then rotated the secrets:" : "Dana is rotating the secrets…"}</p>
-                  {attack.rotated && secret && <Access secret={secret} />}
-                  <button className="primary calm" onClick={() => setStep(2)} disabled={!attack.rotated || !!busy}>Next: without KagamiPQ<span className="arrow" aria-hidden="true">→</span></button>
-                </>
-              )
-            )}
-
-            {step === 2 && (
-              compared !== "reads" ? (
-                <>
-                  <button className="primary calm" onClick={compareStep} disabled={!!busy || !attack.done} aria-busy={working("compare")}>
-                    {working("compare") ? <>{spinner}Comparing…</> : <>Compare<span className="arrow" aria-hidden="true">→</span></>}
-                  </button>
-                  {compared === "stale" && <p className="verdict" role="status">Cole's key is no longer the attacker's (this demo is shared, and someone may have reset it). Go back to step 2 and run the attack again.</p>}
-                </>
-              ) : (
-                <>
-                  <p className="verdict bad" role="status">The attacker can read the secret ✗</p>
-                  <p className="proofline">Plain QoreSeal sealed a new value to Cole's address, and the attacker's key opened it.</p>
-                  <p className="verdict good">With KagamiPQ: Cole was held back, so the attacker got nothing ✓</p>
-                  <button className="primary calm" onClick={() => { setExtrasOpen(true); document.getElementById("extras")?.scrollIntoView({ behavior: "smooth" }); }}>
-                    Try more attacks<span className="arrow" aria-hidden="true">→</span>
-                  </button>
-                </>
-              )
-            )}
-          </div>
-
-          <div className="more">
-            <button className="tertiary" onClick={startOver} disabled={!!busy} aria-busy={working("reset")} title="Restore every clean key and empty this browser's vault.">
+          <h1>Free play</h1>
+          <p className="synthetic">{COPY.disclaimer}</p>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="links">
+            <a className="btn tertiary" href="/demo">{COPY.backToStory}</a>
+            <button className="tertiary" onClick={startOver} disabled={!!busy} aria-busy={working("reset")}>
               {working("reset") ? <>{spinner}Resetting…</> : "Reset demo"}
             </button>
           </div>
-          <p className="synthetic">Real testnet transactions; fictional people and fake secrets. KagamiPQ detects and blocks; it does not prevent an account takeover.</p>
+          <Outcome result={results.reset} />
         </div>
       </section>
 
-      <details id="extras" className="fold" open={extrasOpen} onToggle={(e) => setExtrasOpen(e.currentTarget.open)}>
-        <summary>Optional extras: copied key, unsigned key, Cole recovers</summary>
+      <section id="extras">
+        <h2>Attack it</h2>
         <div className="extras">
-          {EXTRAS.map((a) => (
+          {ATTACKS.map((a) => (
             <article key={a.id} data-action={a.id}>
               <button className="primary" onClick={() => relay(a.id)} disabled={!!busy} aria-busy={working(a.id)}>
                 {working(a.id) && results[a.id]?.tone === "pending" ? <>{spinner}Sending…</> : <>{a.title}<span className="arrow" aria-hidden="true">→</span></>}
@@ -457,7 +329,7 @@ export function App() {
           ))}
           <article data-action="recover">
             <button onClick={() => relay("recover")} disabled={!!busy} aria-busy={working("recover")}>
-              {working("recover") && results.recover?.tone === "pending" ? <>{spinner}Sending…</> : "Cole recovers"}
+              {working("recover") && results.recover?.tone === "pending" ? <>{spinner}Sending…</> : "Recover Cole's account"}
             </button>
             <p className="note">Cole takes the account back and registers a new key of their own. Dana still has to approve it.</p>
             <Outcome result={results.recover} />
@@ -473,10 +345,17 @@ export function App() {
               </>
             )}
           </article>
+          <article>
+            <button onClick={compare} disabled={!!busy} aria-busy={working("compare")}>
+              {working("compare") ? <>{spinner}Comparing…</> : "Compare without the log"}
+            </button>
+            <p className="note">Seal a throwaway value to Cole by address alone.</p>
+            {comparison && <p className="comparison">{comparison}</p>}
+          </article>
         </div>
-      </details>
+      </section>
 
-      <details className="fold">
+      <details className="fold" open>
         <summary>Details: team vault, alerts, on-chain anchor and log</summary>
       <div className="columns">
         <div>
@@ -534,7 +413,7 @@ export function App() {
             <p className="row">
               <select value={reader} onChange={(e) => setReader(e.target.value as PersonaId | "attacker")} aria-label="Open as">
                 {(["dana", "ade", "bea", "cole"] as const).map((id) => <option key={id} value={id}>{nameOf(id)}</option>)}
-                <option value="attacker">The account thief</option>
+                <option value="attacker">Mallory</option>
               </select>
               <span>Decryption happens here, in your browser.</span>
             </p>

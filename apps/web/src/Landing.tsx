@@ -136,7 +136,7 @@ export function Landing() {
       <header className="top">
         <span className="brand"><b aria-hidden="true" />KagamiPQ</span>
         <span className="pill">QoreChain testnet</span>
-        <a href="/demo">Demo</a>
+        <a href="/demo">Open the demo</a>
       </header>
 
       <div className="lead">
@@ -146,7 +146,7 @@ export function Landing() {
           <p className="sub">A public, signed record of every ML-KEM key change on QoreChain, and a sealing call that checks it first.</p>
           <div className="cta">
             <a className="btn primary" href="/demo">Try the live attack, no wallet<span className="arrow" aria-hidden="true">→</span></a>
-            <a className="btn" href={REPO} target="_blank" rel="noreferrer">GitHub</a>
+            <a className="btn" href={REPO} target="_blank" rel="noreferrer">View on GitHub</a>
           </div>
         </div>
         <LiveRadar />
@@ -259,8 +259,8 @@ export function Landing() {
       </div>
 
       <footer>
-        <a href="/demo">Demo</a>
-        <a href={REPO} target="_blank" rel="noreferrer">GitHub</a>
+        <a href="/demo">Open the demo</a>
+        <a href={REPO} target="_blank" rel="noreferrer">View on GitHub</a>
         <span>Video (coming)</span>
         <a href={FILE("AI_USAGE.md")} target="_blank" rel="noreferrer">AI_USAGE.md</a>
         <small>Built for Build Before Q-Day</small>

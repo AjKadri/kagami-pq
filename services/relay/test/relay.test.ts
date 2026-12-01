@@ -49,6 +49,16 @@ describe("relay", () => {
     expect(await progress("request-1")).toEqual([{ persona: "cole", hash: "H1" }]);
     await done;
   });
+  it("swaps Bea's key, copies Cole's, and reset puts both back", async () => {
+    const { post, sent } = await relay({ perClientPerHour: 20 });
+    await post("reset", "request-0");
+    const before = sent.length;
+    expect((await post("swapbea", "request-1")).body.steps[0].persona).toBe("bea");
+    expect((await post("copycole", "request-2")).body.steps[0].what).toContain("copy of Cole's");
+    await post("reset", "request-3");
+    expect(sent.slice(before, -2)).toEqual(["bea", "mallory"]);
+    expect(sent.slice(-2).sort()).toEqual(["bea", "mallory"]);
+  });
   it("sends nothing when the chain already shows the result", async () => {
     const { post, sent } = await relay();
     await post("swap", "request-1");

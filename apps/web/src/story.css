@@ -1,0 +1,48 @@
+/* The guided story. Loaded only on /demo. */
+.guided { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 2rem; align-items: start; padding: 2rem; }
+.guided .radar { order: 2; position: sticky; top: 1rem; }
+.guided .pitch { min-width: 0; }
+.guided h1 { font-size: clamp(1.3rem, 2.4vw, 1.7rem); margin: 0 0 1.2rem; color: var(--muted); font-weight: 600; }
+.stepper { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .3rem; list-style: none; padding: 0; margin: 0 0 1.2rem; }
+.stepper li { border-top: 3px solid var(--line); padding-top: .2rem; min-width: 0; }
+.stepper li.past { border-color: var(--good); }
+.stepper li.now { border-color: var(--accent); }
+.stepper button.dot, .stepper button.dot:disabled { width: 100%; min-height: 52px; flex-direction: column; gap: .15rem; padding: .25rem 0; border: 0; background: transparent; color: var(--muted); font-size: .72rem; transform: none; }
+.stepper button.dot:hover:not(:disabled) { background: rgba(53, 214, 207, .1); color: var(--text); }
+.stepper b { display: grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; border: 1.5px solid currentColor; font-size: .76rem; }
+.stepper li.now button.dot { color: var(--text); }
+.stepper li.now b { background: var(--accent); border-color: var(--accent); color: #03100f; }
+.stepper li.past b { background: var(--good); border-color: var(--good); color: #03100f; }
+
+.guided .story { scroll-margin-top: .75rem; }
+.guided .story > button { scroll-margin-bottom: 1rem; }
+.guided .story .step-title { font-size: 1.5rem; }
+.panel { align-self: stretch; border: 1px solid var(--line); border-left: 4px solid var(--good); border-radius: 12px; padding: .8rem 1rem; background: rgba(255, 255, 255, .03); }
+/* The tone is in the edge and the headline's words; the text stays the normal colour. */
+.panel.good, .panel.bad { color: var(--text); }
+.panel.bad { border-left-color: var(--bad); }
+.panel.bad .verdict { color: var(--bad); }
+.panel.good .verdict { color: var(--good); }
+.panel > * { margin: 0 0 .5rem; }
+.panel > *:last-child { margin-bottom: 0; }
+.panel p, .panel li { font-size: .9rem; overflow-wrap: anywhere; }
+.panel .verdict { font-size: 1.15rem; }
+.rows { list-style: none; padding: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.rows li { font-size: .78rem; padding: .25rem 0; border-bottom: 1px solid var(--line); }
+.tech summary { display: flex; align-items: center; min-height: 44px; color: var(--accent); font-size: .86rem; }
+.tech > * { margin: 0 0 .5rem; color: var(--muted); }
+.tech ul { padding-left: 1.1rem; }
+.note-live { color: var(--accent); font-size: .9rem; }
+.finished { color: var(--muted); }
+.links { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: 1.2rem 0 .5rem; }
+
+@media (max-width: 860px) {
+  .guided { grid-template-columns: minmax(0, 1fr); gap: .6rem; padding: 1rem .8rem; }
+  .guided .radar { order: 0; position: relative; top: 0; max-width: 150px; margin-bottom: .6rem; }
+  .guided h1 { font-size: 1rem; text-align: center; }
+  .guided .story button.primary { width: 100%; min-width: 0; }
+}
+@media (max-width: 420px) {
+  .stepper span { font-size: .66rem; }
+  .guided .step-title { font-size: 1.3rem; }
+}

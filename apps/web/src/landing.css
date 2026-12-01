@@ -114,3 +114,4 @@ footer small { margin-left: auto; }
 @media (prefers-reduced-motion: reduce) {
   .frame, .how li, .bento article { transition: none; }
 }
+footer a, .links a, .faq summary, .faq p a, .proof dd a { min-height: 44px; display: inline-flex; align-items: center; }

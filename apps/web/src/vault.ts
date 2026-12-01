@@ -6,7 +6,7 @@
 import { envelopeFromText, envelopeToText, open } from "@qorechain/qoreseal";
 import { sealToAddresses } from "@qorechain/qoreseal/network";
 import {
-  checkRecipients, entryLeafHash, keyFingerprint, LogView, restChain, rootHash, safeSeal, type CheckContext, type Refusal, type Verdict,
+  checkRecipients, entryLeafHash, keyFingerprint, LogView, restChain, rootHash, safeSeal, SafeSealRefused, type CheckContext, type Refusal, type Verdict,
 } from "kagami-pq";
 import { DEMO_PERSONAS, demoFingerprint, demoSealKeys, type DemoKeyLabel, type PersonaId } from "kagami-pq/demo";
 
@@ -74,13 +74,13 @@ export const rootAt = (size: number): string | null =>
 
 const skippedOf = (refused: Refusal[]) => refused.map((r) => ({ id: idOf(r.address), code: r.code, reason: r.reason }));
 
-async function sealValue(v: Vault, name: string, value: string, version: number): Promise<Secret> {
+async function sealValue(v: Vault, name: string, value: string, version: number, onRefused: "skip" | "throw" = "skip"): Promise<Secret> {
   const result = await safeSeal({
     ...context(v),
     purpose: PURPOSE,
     recipients: v.members.map((m) => ({ address: DEMO_PERSONAS[m.id].address })),
     plaintext: new TextEncoder().encode(value),
-    onRefused: "skip",
+    onRefused,
   });
   return {
     name,
@@ -109,12 +109,26 @@ export async function rotate(v: Vault, name: string): Promise<Vault> {
   return noted({ ...v, secrets }, `${name} v${version} sealed to ${secret.sealedTo.map(nameOf).join(", ")}${skipped ? `; skipped ${skipped}` : ""}`);
 }
 
+/** Dana seals one new value to one person, with the vault's pinned keys. Refusals are returned, not thrown. */
+export async function sealTo(v: Vault, id: PersonaId): Promise<{ secret: Secret | null; refused: Refusal[] }> {
+  try {
+    const secret = await sealValue({ ...v, members: v.members.filter((m) => m.id === id) }, "STRIPE_KEY", syntheticValue("STRIPE_KEY", 1), 1, "throw");
+    return { secret: secret.envelope ? secret : null, refused: [] };
+  } catch (err) {
+    if (err instanceof SafeSealRefused) return { secret: null, refused: err.refused };
+    throw err;
+  }
+}
+
 const PERSONA_KEYS: DemoKeyLabel[] = ["own-0", "own-1"];
 
 /** Try to open an envelope the way that person's device would: with the keys they hold. */
 export function openAs(secret: Secret, who: PersonaId | "attacker"): { ok: boolean; text: string } {
   if (!secret.envelope) return { ok: false, text: "nothing sealed" };
-  const keys = who === "attacker" ? [demoSealKeys("cole", "attacker"), demoSealKeys("cole", "attacker-unbound")] : PERSONA_KEYS.map((l) => demoSealKeys(who, l));
+  // "attacker" is Mallory: the keys they put on Cole's or Bea's account, and their own.
+  const keys = who === "attacker"
+    ? [demoSealKeys("cole", "attacker"), demoSealKeys("cole", "attacker-unbound"), demoSealKeys("bea", "attacker"), ...PERSONA_KEYS.map((l) => demoSealKeys("mallory", l))]
+    : PERSONA_KEYS.map((l) => demoSealKeys(who, l));
   let error = "";
   for (const k of keys) {
     try {

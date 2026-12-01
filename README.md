@@ -20,10 +20,10 @@ For teams sharing secrets over QoreSeal, and any app that seals to QoreChain add
 
 ## Check it in two minutes
 
-1. **Attack it.** Open the [demo](https://kagami.ajkadri.dev/demo). Tap **Seal the secrets**, then **Next** and **Run the attack**. A real testnet transaction swaps Cole's key, and the page says Cole is blocked, with a link to the transaction.
-2. **See what was at stake.** Tap **Next** and **Compare**. Plain QoreSeal seals to Cole's address, and the thief can read it.
+1. **Attack it.** Open the [demo](https://kagami.ajkadri.dev/demo) and follow the steps: **Check the keys**, then **Swap Bea's key** (a real testnet transaction, timed on screen) and **Seal to Bea**, which refuses.
+2. **See what was at stake.** In [free play](https://kagami.ajkadri.dev/demo?free), tap **Swap Cole's key**, then **Compare without the log**. Sealing by address alone sends the new secret to the thief's key.
 3. **Check an attack on chain and in the log.** [This swap](https://explore.qore.network/tx/9546C112C5D0888DA6C09FA3B84BC5C5477C726B9547CAE9010B156C9F387138?network=testnet) (block 11081544) is entry 1439 in the log's [history for Cole](https://kagami.ajkadri.dev/log/v1/address/qor10r8dwnh9fa56qzke4qrltkcqse9amh6k50k35k).
-4. **Check the log cannot be quietly rewritten.** In the [demo](https://kagami.ajkadri.dev/demo), open **Details**: the **Anchored on chain** card checks that your browser's copy of the log, already verified against the signed root, gives the root anchored on chain ([one anchor transaction](https://explore.qore.network/tx/0x645412a4f742ec263ccf5477431644a049295f0c7011d65dabc6573e62c01853?network=testnet): 1458 entries, which includes the swap above).
+4. **Check the log cannot be quietly rewritten.** Step 6 of the demo (**Check the anchor**) reads the anchored heads from the contract in your browser and holds the log to them ([one anchor transaction](https://explore.qore.network/tx/0x645412a4f742ec263ccf5477431644a049295f0c7011d65dabc6573e62c01853?network=testnet): 1458 entries, which includes the swap above).
 
    To check without relying on our server for the anchor, run the R4 check, which reads the contract itself. You need Node 22 or newer and pnpm:
 
@@ -91,7 +91,7 @@ pnpm --filter kagami-relay start     # needs the demo accounts in .secrets/ (not
 pnpm --filter web dev                # http://localhost:5173/demo
 ```
 
-The demo is a three-step story: **Seal the secrets**; **Run the attack** (Cole is blocked, and the rotated secrets skip him); **Compare** (plain QoreSeal would have handed the attacker a readable secret). *Optional extras* holds the copied and unsigned keys, and Cole's recovery with Dana's approval. *Details* holds the vault, alerts, on-chain anchor and log.
+The demo at `/demo` is a six-step guided story; `/demo?free` has every control at once, including the comparison without the log and Cole's recovery with Dana's approval.
 
 The demo personas' *encryption* keys come from public synthetic seeds (`packages/kagami-pq/src/demo.ts`) so the browser can show who can open what. Their account phrases stay on the server. The vault is stored in your browser; no secret value leaves it.
 
