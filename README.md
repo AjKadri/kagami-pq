@@ -204,7 +204,7 @@ forge test --root contracts     # 11 tests, no libraries needed
 - **QoreChain template and example code:** `apps/web` was scaffolded with `create-qorechain-dapp` (`fullstack-web` template), and `spikes/s5-window.ts` follows the window flow in its `foundry` template (`scripts/window.ts`). No code from the workshop demos is copied.
 - **Ava** ([project](https://build.qorechain.io/p/ava)) for first noting publicly that copied keys are accepted.
 - The log design follows Certificate Transparency (RFC 6962).
-- Built with an AI coding agent.
+- Built with an AI coding agent: see [AI_USAGE.md](AI_USAGE.md).
 
 ## Licence
 
