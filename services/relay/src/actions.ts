@@ -14,6 +14,14 @@ export type Action = (typeof ACTIONS)[number];
 
 export type OnSent = (persona: PersonaId, hash: string) => void;
 
+/** What each demo key is, in words fit to show. */
+const KEY_WORDS: Record<DemoKeyLabel, string> = {
+  "own-0": "their usual key",
+  "own-1": "a new key of their own",
+  attacker: "the thief's key",
+  "attacker-unbound": "the thief's key without a signed card",
+};
+
 async function setKey(chain: DemoChain, who: PersonaId, label: DemoKeyLabel, card: boolean, onSent: OnSent): Promise<Step> {
   const keys = demoSealKeys(who, label);
   const current = await chain.currentKey(who);
@@ -22,7 +30,7 @@ async function setKey(chain: DemoChain, who: PersonaId, label: DemoKeyLabel, car
   // Submitting a card the log already holds is a no-op there.
   if (card) await chain.submitCard(who, keys);
   const name = DEMO_PERSONAS[who].name;
-  return { persona: who, what: same ? `${name} already has the ${label} key` : `${name} registered the ${label} key`, tx };
+  return { persona: who, what: same ? `${name} already has ${KEY_WORDS[label]}` : `${name}'s account registered ${KEY_WORDS[label]}`, tx };
 }
 
 export async function runAction(chain: DemoChain, action: Action, onSent: OnSent = () => {}): Promise<Step[]> {

@@ -10,6 +10,8 @@ import {
 } from "kagami-pq";
 import { DEMO_PERSONAS, demoFingerprint, demoSealKeys, type DemoKeyLabel, type PersonaId } from "kagami-pq/demo";
 
+import { plainCode } from "./words.js";
+
 export const CHAIN_ID = "qorechain-diana";
 const PURPOSE = "kagami-vault";
 export const MEMBERS: PersonaId[] = ["dana", "ade", "bea", "cole"];
@@ -99,7 +101,7 @@ export async function rotate(v: Vault, name: string): Promise<Vault> {
   // Nothing sealed means nothing changed: keep the old version.
   if (!secret.envelope) return noted(v, `${name}: nobody passed the checks, nothing was sealed`);
   const secrets = [...v.secrets.filter((s) => s.name !== name), secret].sort((a, b) => a.name.localeCompare(b.name));
-  const skipped = secret.skipped.map((s) => `${nameOf(s.id)} (${s.code})`).join(", ");
+  const skipped = secret.skipped.map((s) => `${nameOf(s.id)} (${plainCode(s.code)})`).join(", ");
   return noted({ ...v, secrets }, `${name} v${version} sealed to ${secret.sealedTo.map(nameOf).join(", ")}${skipped ? `; skipped ${skipped}` : ""}`);
 }
 
@@ -115,7 +117,8 @@ export function openAs(secret: Secret, who: PersonaId | "attacker"): { ok: boole
       const plain = open({ chainId: CHAIN_ID, purpose: PURPOSE, envelope: envelopeFromText(secret.envelope), keys: k });
       return { ok: true, text: new TextDecoder().decode(plain) };
     } catch (err) {
-      error = (err as { code?: string }).code ?? (err as Error).message;
+      const code = (err as { code?: string }).code;
+      error = code === "NOT_A_RECIPIENT" ? "not one of the recipients" : (code ?? (err as Error).message);
     }
   }
   return { ok: false, text: error };

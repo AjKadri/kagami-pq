@@ -1,22 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Verdict } from "kagami-pq";
 import { DEMO_PERSONAS, demoFingerprint, type PersonaId } from "kagami-pq/demo";
+import { named, plainCode } from "./words.js";
 import {
   approveKey, checkAddresses, loadVault, logHead, MEMBERS, nameOf, newVault, openAs, removeMember, rotate,
   saveVault, sealWithoutLog, type Vault,
 } from "./vault.js";
 
-const EXPLORER_TX = (hash: string) => `https://explore.qore.network/tx/${hash}`;
+// Without ?network=testnet the explorer looks on mainnet.
+const EXPLORER_TX = (hash: string) => `https://explore.qore.network/tx/${hash}?network=testnet`;
+/** The relay puts the hash in its message when a transaction lands in a block but fails. */
+const failedTx = (message: string) => /tx ([0-9A-F]{64}) failed/.exec(message)?.[1];
 const SECRETS = ["DATABASE_URL", "STRIPE_KEY"];
 const WATCHED = [...MEMBERS, "mallory" as const];
 const fp = (hex: string) => hex.slice(0, 16).replace(/(.{4})(?=.)/g, "$1 ");
 const who = (address: string) => WATCHED.find((id) => DEMO_PERSONAS[id].address === address);
 
-const BADGE: Record<string, string> = {
-  hold: "key changed", "key-not-approved": "key changed: needs approval", "copied-key": "copied key",
-  unbound: "no signed card", "not-in-log": "log catching up", "log-stale": "log lagging",
-  "log-unverified": "log not verified", "chain-unavailable": "chain unreachable", "no-key": "no key",
-};
+const RULE: Record<string, string> = { R1: "key changed", R2: "copied key", R3: "no signed card" };
 
 interface Alert { id: string; rule: string; address: string; message: string; txHash: string; height: number; at: number | null; resolved?: boolean }
 
@@ -26,43 +26,65 @@ const ACTIONS = [
   { id: "unbound", title: "3. Unsigned key", note: "Cole's account registers a key with no signed card." },
 ] as const;
 
-/** Whose card an action changes, and the key the chain should show once it has happened. */
-const TARGET: Record<string, { id: PersonaId; key: string }> = {
-  swap: { id: "cole", key: demoFingerprint("cole", "attacker") },
-  copy: { id: "mallory", key: demoFingerprint("bea", "own-0") },
-  unbound: { id: "cole", key: demoFingerprint("cole", "attacker-unbound") },
-  recover: { id: "cole", key: demoFingerprint("cole", "own-1") },
+/**
+ * Whose card an action changes, the key the chain should show once it has
+ * happened, and how to say what happened and what KagamiPQ did about it.
+ */
+const TARGET: Record<string, { id: PersonaId; key: string; event: string; code: string; response: string }> = {
+  swap: {
+    id: "cole", key: demoFingerprint("cole", "attacker"), event: "Attacker swapped Cole's key",
+    code: "key-not-approved", response: "KagamiPQ blocked Cole (needs Dana's approval)",
+  },
+  copy: {
+    id: "mallory", key: demoFingerprint("bea", "own-0"), event: "Mallory copied Bea's key",
+    code: "copied-key", response: "KagamiPQ refuses to seal to Mallory",
+  },
+  unbound: {
+    id: "cole", key: demoFingerprint("cole", "attacker-unbound"), event: "Cole's new key has no signed card",
+    code: "unbound", response: "blocked",
+  },
+  recover: {
+    id: "cole", key: demoFingerprint("cole", "own-1"), event: "Cole took the account back with a new key",
+    code: "key-not-approved", response: "still blocked until Dana approves it",
+  },
 };
 /** Codes that mean "still catching up", not an answer. */
 const UNSETTLED = ["not-in-log", "log-stale", "log-unverified", "chain-unavailable"];
 
 /** What happened after a tap, shown under the button that was tapped. */
-interface Result { text: string; tone: "pending" | "bad" | "good"; tx?: string; unsent?: boolean }
+interface Result {
+  text: string;
+  tone: "pending" | "bad" | "good";
+  tx?: string;
+  /** The block in which the chain accepted `tx` (code 0). The relay checks this itself. */
+  height?: number;
+  unsent?: boolean;
+}
 
 function Outcome({ result }: { result?: Result }) {
   if (!result) return null;
   return (
     <p className={`outcome ${result.tone}`} role="status">
-      <strong>{result.text}</strong>{" "}
-      {result.tx && <a href={EXPLORER_TX(result.tx)} target="_blank" rel="noreferrer">(tx {result.tx.slice(0, 12)}…)</a>}
-      {result.unsent && <span>(already in place on chain, nothing sent)</span>}
+      <strong>{result.text}</strong>
+      {result.height && <span> · succeeded in block {result.height}</span>}
+      {result.tx && <> · <a href={EXPLORER_TX(result.tx)} target="_blank" rel="noreferrer">tx {result.tx.slice(0, 12)}…</a></>}
+      {result.unsent && <span> · already done earlier, nothing new sent</span>}
     </p>
   );
 }
 
 /** Ask until the checks have seen the new key: the chain read and the log can lag the transaction by a moment. */
 async function verdictAfter(vault: Vault, action: string): Promise<Result> {
-  const { id, key } = TARGET[action]!;
+  const { id, key, event, code, response } = TARGET[action]!;
   for (let i = 0; i < 20; i++) {
     const v = (await checkAddresses(vault, [id])).get(id)!;
     if (v.keySha3 === key && (v.ok || !UNSETTLED.includes(v.code))) {
-      return v.ok
-        ? { tone: "good", text: `${nameOf(id)}: ok, the vault would seal to this key` }
-        : { tone: "bad", text: `${nameOf(id)}: blocked — ${(BADGE[v.code] ?? v.code).replace(": ", ", ")}` };
+      if (v.ok) return { tone: "good", text: `${event} → the vault would seal to ${nameOf(id)}` };
+      return { tone: "bad", text: `${event} → ${v.code === code ? response : `KagamiPQ blocked ${nameOf(id)} (${plainCode(v.code)})`}` };
     }
     await new Promise((r) => setTimeout(r, 700));
   }
-  return { tone: "bad", text: `${nameOf(id)}: sent, but the checks have not caught up yet; see the member list` };
+  return { tone: "bad", text: `${event} → the checks have not caught up yet; see ${nameOf(id)} in the member list` };
 }
 
 export function App() {
@@ -132,8 +154,9 @@ export function App() {
   const relay = (action: string) =>
     act(action, async () => {
       setComparison(null);
-      const show = (result: Result) => setResults((all) => ({ ...all, [action]: result }));
-      show({ tone: "pending", text: "Sending the transaction…" });
+      // An earlier "demo reset" line would contradict whatever happens next, so it goes.
+      const show = (result: Result) => setResults(({ reset, ...all }) => ({ ...all, [action]: result }));
+      show({ tone: "pending", text: "Sending…" });
       const id = crypto.randomUUID();
       // Link the transaction as soon as the node has it, without waiting for the block.
       let watching = true;
@@ -142,7 +165,7 @@ export function App() {
           .then((r) => r.json())
           .then(({ sent }) => {
             const last = sent?.at(-1);
-            if (last && watching) show({ tone: "pending", text: "Sent, waiting for the block…", tx: last.hash });
+            if (last && watching) show({ tone: "pending", text: "Sent, waiting for the block", tx: last.hash });
           })
           .catch(() => {});
       }, 500);
@@ -151,19 +174,23 @@ export function App() {
         const body = await res.json().catch(() => ({ error: `the relay answered HTTP ${res.status}` }));
         watching = false;
         if (!body.ok) throw new Error(body.error);
-        const tx: string | undefined = body.steps.filter((s: any) => s.tx).at(-1)?.tx.hash;
+        const sent: { hash: string; height: number } | undefined = body.steps.filter((s: any) => s.tx).at(-1)?.tx;
+        const tx = sent?.hash;
+        const height = sent?.height;
         const wasRecovered = action === "recover" ? true : action === "reset" ? false : recovered;
         setRecovered(wasRecovered);
         localStorage.setItem("kagami-cole-recovered", wasRecovered ? "1" : "0");
         if (action === "reset") {
           update(newVault());
-          setResults({ reset: { tone: "good", text: "Clean keys restored and this browser's vault emptied", tx, unsent: !tx } });
+          setResults({ reset: { tone: "good", text: "Demo reset → everyone is back on their usual key and this vault is empty", tx, height, unsent: !tx } });
           return;
         }
-        show({ tone: "pending", text: "In a block, checking…", tx });
-        show({ ...(await verdictAfter(vaultRef.current, action)), tx, unsent: !tx });
+        show({ tone: "pending", text: "Checking", tx, height });
+        show({ ...(await verdictAfter(vaultRef.current, action)), tx, height, unsent: !tx });
       } catch (err) {
-        show({ tone: "bad", text: `Did not work: ${(err as Error).message}` });
+        const message = (err as Error).message;
+        const tx = failedTx(message);
+        show({ tone: "bad", text: tx ? "The transaction failed on chain, so nothing changed" : `Did not work: ${message}`, tx });
       } finally {
         watching = false;
         clearInterval(watch);
@@ -210,7 +237,7 @@ export function App() {
                       <td><code className={changed ? "bad" : ""}>{onChain ? fp(onChain) : "…"}</code></td>
                       <td>
                         {!v ? <span className="badge">checking</span> : v.ok ? <span className="badge ok">ok</span>
-                          : <span className="badge bad" title={v.reason}>blocked: {BADGE[v.code] ?? v.code}</span>}
+                          : <span className="badge bad" title={named(v.reason)}>blocked: {plainCode(v.code)}</span>}
                       </td>
                       <td className="buttons">
                         {/* Only when approval is what is missing: it cannot fix an unsigned or copied key. */}
@@ -226,10 +253,10 @@ export function App() {
               const v = verdicts.get("mallory");
               return (
                 <p className="row outsider" data-member="mallory">
-                  Outside the team, could Dana seal to <strong>Mallory</strong>?
+                  <span>Outside the team, could Dana seal to <strong>Mallory</strong>?</span>
                   {!v ? <span className="badge">checking</span> : v.ok ? <span className="badge ok">yes</span>
-                    : <span className="badge bad">no: {BADGE[v.code] ?? v.code}</span>}
-                  {v && !v.ok && <small>{v.reason}.</small>}
+                    : <span className="badge bad">no: {plainCode(v.code)}</span>}
+                  {v && !v.ok && <small>{named(v.reason)}.</small>}
                 </p>
               );
             })()}
@@ -257,7 +284,7 @@ export function App() {
                   <button onClick={() => sealAll([s.name])} disabled={!!busy}>Rotate</button>
                 </div>
                 <p>Sealed to: <strong>{s.sealedTo.map(nameOf).join(", ") || "nobody"}</strong></p>
-                {s.skipped.map((k) => <p key={k.id} className="skipped">Skipped {nameOf(k.id)}: {k.reason}.</p>)}
+                {s.skipped.map((k) => <p key={k.id} className="skipped">Skipped {nameOf(k.id)}: {named(k.reason)}.</p>)}
                 <p className="cipher"><code>{s.envelope?.slice(0, 80)}…</code></p>
               </article>
             ))}
@@ -326,7 +353,7 @@ export function App() {
             <ul className="alerts">
               {alerts.filter((a) => !a.resolved).map((a) => (
                 <li key={a.id}>
-                  <span className="badge bad">{a.rule}</span> <strong>{nameOf(who(a.address)!)}</strong> {a.message.replace(/^\S+ /, "")}
+                  <span className="badge bad">{RULE[a.rule] ?? a.rule}</span> <strong>{nameOf(who(a.address)!)}</strong> {named(a.message.replace(/^\S+ /, ""))}
                   <small>block {a.height} · <a href={EXPLORER_TX(a.txHash)} target="_blank" rel="noreferrer">{a.txHash.slice(0, 12)}…</a>{a.at ? ` · ${new Date(a.at).toLocaleTimeString()}` : ""}</small>
                 </li>
               ))}
