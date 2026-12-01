@@ -22,11 +22,34 @@ const RULE: Record<string, string> = { R1: "key changed", R2: "copied key", R3: 
 
 interface Alert { id: string; rule: string; address: string; message: string; txHash: string; height: number; at: number | null; resolved?: boolean }
 
-const ACTIONS = [
-  { id: "swap", title: "Run attack 1: Swap Cole's key", note: "A thief with Cole's account registers their own key and signs a card for it." },
-  { id: "copy", title: "Run attack 2: Copy Bea's key", note: "Mallory registers Bea's public key as their own." },
-  { id: "unbound", title: "Run attack 3: Unsigned key", note: "Cole's account registers a key with no signed card." },
+/** The attacks beyond the guided story, which covers the swap. */
+const EXTRAS = [
+  { id: "copy", title: "Copy Bea's key", note: "Mallory registers Bea's public key as their own." },
+  { id: "unbound", title: "Add an unsigned key", note: "Cole's account registers a key with no signed card." },
 ] as const;
+
+const STEPS = [
+  { label: "Share", title: "Dana shares secrets with her team", sentence: "Dana seals two secrets so that only her team can open them." },
+  { label: "Attack", title: "An attacker takes over Cole's account", sentence: "The attacker swaps Cole's encryption key for their own, with a valid signature." },
+  { label: "Compare", title: "Without KagamiPQ", sentence: "The same swapped key, sealed to with the standard call and no log." },
+] as const;
+
+/** Who can open a secret, found by really trying with each person's keys. */
+function Access({ secret }: { secret: Vault["secrets"][number] }) {
+  return (
+    <ul className="access" aria-label={`Who can open ${secret.name}`}>
+      {([...MEMBERS, "attacker"] as const).map((id) => {
+        const can = openAs(secret, id).ok;
+        const bad = id === "attacker" ? can : !can;
+        return (
+          <li key={id} className={bad ? "bad" : id === "attacker" ? "no" : "ok"}>
+            {id === "attacker" ? "Attacker" : nameOf(id)} <b>{can ? "✓ can open" : "✗ cannot"}</b>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 /**
  * Whose card an action changes, the key the chain should show once it has
@@ -100,7 +123,16 @@ export function App() {
   const [typed, setTyped] = useState("");
   const [reader, setReader] = useState<PersonaId | "attacker">("bea");
   const [recovered, setRecovered] = useState(() => localStorage.getItem("kagami-cole-recovered") === "1");
-  const [comparison, setComparison] = useState<string | null>(null);
+  /** The guided story: which step is on screen, and what each one has produced. */
+  const [step, setStep] = useState(0);
+  const [reached, setReached] = useState(0);
+  const [sealed, setSealed] = useState(false);
+  const [attack, setAttack] = useState<{ result?: Result; blocked?: boolean; done: boolean; rotated?: boolean }>({ done: false });
+  const [compared, setCompared] = useState<"reads" | "stale" | null>(null);
+  const [extrasOpen, setExtrasOpen] = useState(false);
+  /** Set once new secrets are sealed after an approval: the older ones still leave Cole out. */
+  const [resealed, setResealed] = useState(false);
+  const [approvingIn, setApprovingIn] = useState<"extras" | "details">("details");
   const vaultRef = useRef(vault);
   vaultRef.current = vault;
 
@@ -153,50 +185,122 @@ export function App() {
     }
   }
 
+  /** Send one scripted transaction and report what the checks say once it is in a block. */
+  async function send(action: string, show: (result: Result) => void): Promise<Result> {
+    show({ tone: "pending", text: "Sending…" });
+    const id = crypto.randomUUID();
+    // Link the transaction as soon as the node has it, without waiting for the block.
+    let watching = true;
+    const watch = setInterval(() => {
+      void fetch(`/relay/v1/progress?id=${id}`)
+        .then((r) => r.json())
+        .then(({ sent }) => {
+          const last = sent?.at(-1);
+          if (last && watching) show({ tone: "pending", text: "Sent, waiting for the block", tx: last.hash });
+        })
+        .catch(() => {});
+    }, 500);
+    let outcome: Result;
+    try {
+      const res = await fetch(`/relay/v1/demo/${action}?id=${id}`, { method: "POST" });
+      const body = await res.json().catch(() => ({ error: `the relay answered HTTP ${res.status}` }));
+      watching = false;
+      if (!body.ok) throw new Error(body.error);
+      const sent: { hash: string; height: number } | undefined = body.steps.filter((s: any) => s.tx).at(-1)?.tx;
+      const tx = sent?.hash;
+      const height = sent?.height;
+      const wasRecovered = action === "recover" ? true : action === "reset" || action === "swap" || action === "unbound" ? false : recovered;
+      setRecovered(wasRecovered);
+      localStorage.setItem("kagami-cole-recovered", wasRecovered ? "1" : "0");
+      if (action === "reset") {
+        update(newVault());
+        outcome = { tone: "good", text: "Demo reset → everyone is back on their usual key and this vault is empty", tx, height, unsent: !tx };
+      } else {
+        show({ tone: "pending", text: "Checking", tx, height });
+        outcome = { ...(await verdictAfter(vaultRef.current, action)), tx, height, unsent: !tx };
+      }
+    } catch (err) {
+      const message = (err as Error).message;
+      const tx = failedTx(message);
+      outcome = { tone: "bad", text: tx ? "The transaction failed on chain, so nothing changed" : `Did not work: ${message}`, tx };
+    } finally {
+      watching = false;
+      clearInterval(watch);
+    }
+    show(outcome);
+    return outcome;
+  }
+
+  /** The chain accepted it (or already showed it): not an error from the relay or the chain. */
+  const landed = (r: Result) => !!r.height || !!r.unsent;
+
   const relay = (action: string) =>
     act(action, async () => {
-      setComparison(null);
       // An earlier "demo reset" line would contradict whatever happens next, so it goes.
-      const show = (result: Result) => setResults(({ reset, ...all }) => ({ ...all, [action]: result }));
-      show({ tone: "pending", text: "Sending…" });
-      const id = crypto.randomUUID();
-      // Link the transaction as soon as the node has it, without waiting for the block.
-      let watching = true;
-      const watch = setInterval(() => {
-        void fetch(`/relay/v1/progress?id=${id}`)
-          .then((r) => r.json())
-          .then(({ sent }) => {
-            const last = sent?.at(-1);
-            if (last && watching) show({ tone: "pending", text: "Sent, waiting for the block", tx: last.hash });
-          })
-          .catch(() => {});
-      }, 500);
-      try {
-        const res = await fetch(`/relay/v1/demo/${action}?id=${id}`, { method: "POST" });
-        const body = await res.json().catch(() => ({ error: `the relay answered HTTP ${res.status}` }));
-        watching = false;
-        if (!body.ok) throw new Error(body.error);
-        const sent: { hash: string; height: number } | undefined = body.steps.filter((s: any) => s.tx).at(-1)?.tx;
-        const tx = sent?.hash;
-        const height = sent?.height;
-        const wasRecovered = action === "recover" ? true : action === "reset" ? false : recovered;
-        setRecovered(wasRecovered);
-        localStorage.setItem("kagami-cole-recovered", wasRecovered ? "1" : "0");
-        if (action === "reset") {
-          update(newVault());
-          setResults({ reset: { tone: "good", text: "Demo reset → everyone is back on their usual key and this vault is empty", tx, height, unsent: !tx } });
-          return;
-        }
-        show({ tone: "pending", text: "Checking", tx, height });
-        show({ ...(await verdictAfter(vaultRef.current, action)), tx, height, unsent: !tx });
-      } catch (err) {
-        const message = (err as Error).message;
-        const tx = failedTx(message);
-        show({ tone: "bad", text: tx ? "The transaction failed on chain, so nothing changed" : `Did not work: ${message}`, tx });
-      } finally {
-        watching = false;
-        clearInterval(watch);
+      await send(action, (result) => setResults(({ reset, ...all }) => ({ ...all, [action]: result })));
+    });
+
+  const restart = () => {
+    setStep(0);
+    setReached(0);
+    setSealed(false);
+    setAttack({ done: false });
+    setCompared(null);
+    setResults({});
+    setApproving(null);
+    setResealed(false);
+  };
+
+  const startOver = () =>
+    act("reset", async () => {
+      const result = await send("reset", () => {});
+      if (!landed(result)) throw new Error(result.text);
+      restart();
+    });
+
+  const sealStep = () =>
+    act("seal-story", async () => {
+      setSealed(false);
+      // Someone else may have left the shared demo mid-attack: put it back before telling the story.
+      const now = await checkAddresses(newVault(), MEMBERS);
+      if (MEMBERS.some((id) => !now.get(id)!.ok)) {
+        const result = await send("reset", () => {});
+        if (!landed(result)) throw new Error(result.text);
+        for (let i = 0; i < 20 && !(await checkAddresses(newVault(), ["cole"])).get("cole")!.ok; i++) await new Promise((r) => setTimeout(r, 700));
       }
+      let next = newVault();
+      update(next);
+      for (const name of SECRETS) next = await rotate(next, name);
+      update(next);
+      if (next.secrets.length !== SECRETS.length || next.secrets.some((s) => s.sealedTo.length !== MEMBERS.length)) {
+        throw new Error("not everyone passed the checks just now; try again in a few seconds");
+      }
+      setAttack({ done: false });
+      setCompared(null);
+      setSealed(true);
+      setReached((r) => Math.max(r, 1));
+    });
+
+  const attackStep = () =>
+    act("attack-story", async () => {
+      const result = await send("swap", (r) => setAttack({ result: r, done: false }));
+      if (!landed(result)) return;
+      // Say what happened as soon as it is known; the rotation that follows takes a few more seconds.
+      const blocked = result.text.includes(TARGET.swap!.response);
+      setAttack({ result, blocked, done: true });
+      void refresh();
+      // Dana rotates both secrets, so the block can be seen to hold.
+      let next = vaultRef.current;
+      for (const name of SECRETS) next = await rotate(next, name);
+      update(next);
+      setAttack({ result, blocked, done: true, rotated: true });
+      setReached((r) => Math.max(r, 2));
+    });
+
+  const compareStep = () =>
+    act("compare", async () => {
+      const r = await sealWithoutLog(vaultRef.current, "cole");
+      setCompared(r.attackerReads ? "reads" : "stale");
     });
 
   const sealAll = (names: string[]) =>
@@ -210,6 +314,27 @@ export function App() {
   const approvalKey = approving ? (verdicts.get(approving) as { keySha3?: string } | undefined)?.keySha3 : undefined;
   const typedMatches = !!approvalKey && typed.replace(/\s/g, "").length >= 8 && approvalKey.startsWith(typed.replace(/\s/g, "").toLowerCase());
   const head = logHead();
+  const secret = vault.secrets.find((s) => s.name === "STRIPE_KEY");
+  const working = (label: string) => busy === label;
+  const spinner = <span className="spinner" aria-hidden="true" />;
+
+  const approvePanel = (where: "extras" | "details") => approving && approvingIn === where && (
+    <div className="approve">
+      <h3>Approve {nameOf(approving)}'s new key?</h3>
+      <p>Call {nameOf(approving)} on a channel the account thief does not control and ask them to read the first 8 characters of their key fingerprint.</p>
+      <p>Key on chain: <code>{approvalKey ? fp(approvalKey) : "…"}</code></p>
+      {approving === "cole" && <p className="device">Cole's own device says: <code>{fp(colesOwn)}</code></p>}
+      <label>What {nameOf(approving)} read to you <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="first 8 characters" /></label>
+      {typed.replace(/\s/g, "").length >= 8 && !typedMatches && <p className="error">That does not match the key on chain. Do not approve: someone else may hold it.</p>}
+      <div className="buttons">
+        <button disabled={!typedMatches || !!busy} onClick={() => { update(approveKey(vaultRef.current, approving, approvalKey!)); setApproving(null); void refresh(); }}>Approve this key</button>
+        <button className="quiet" onClick={() => setApproving(null)}>Cancel</button>
+      </div>
+    </div>
+  );
+  const coleVerdict = verdicts.get("cole");
+  const coleNeedsApproval = !!coleVerdict && !coleVerdict.ok && coleVerdict.code === "key-not-approved";
+  const coleApproved = !!coleVerdict && coleVerdict.ok && vault.members.some((m) => m.id === "cole" && m.approved !== demoFingerprint("cole"));
 
   /** One look at someone's status, for their card and their dot on the radar. */
   const look = (v: Verdict | undefined): { state: Blip["state"]; label: string } =>
@@ -234,44 +359,125 @@ export function App() {
         <Radar blips={blips} />
         <div className="pitch">
           <h1>A swapped encryption key is caught <em>before</em> anything is sealed to it.</h1>
-          {error && <p className="error" role="alert">{error}</p>}
-          <div className="attacks">
-            {ACTIONS.map((a, i) => {
-              const result = results[a.id];
-              // "Sending" ends when the outcome is in, even while the member list is still refreshing.
-              const sending = busy === a.id && (!result || result.tone === "pending");
-              // Done only when the chain shows it: a failure leaves the button ready to try again.
-              const done = !sending && !!result && result.tone !== "pending" && (!!result.height || !!result.unsent);
-              return (
-                <div key={a.id} data-action={a.id}>
-                  <button className={`primary${done ? " done" : ""}`} onClick={() => relay(a.id)} disabled={!!busy} aria-busy={busy === a.id}>
-                    {sending ? <><span className="spinner" aria-hidden="true" />Sending…</>
-                      : done ? <>✓ Attack {i + 1} done · run again</>
-                      : <>{a.title}<span className="arrow" aria-hidden="true">→</span></>}
+
+          <ol className="progress" aria-label="Progress">
+            {STEPS.map((item, i) => (
+              <li key={item.label} className={i === step ? "now" : i < reached || (i === 2 && compared === "reads") ? "past" : ""}>
+                <button className="dot" onClick={() => setStep(i)} disabled={i > reached || !!busy} aria-current={i === step ? "step" : undefined}>
+                  <b>{i + 1}</b>{item.label}
+                </button>
+              </li>
+            ))}
+          </ol>
+
+          <div className="story" data-step={step + 1}>
+            <h2 className="step-title">{STEPS[step]!.title}</h2>
+            <p className="sentence">{STEPS[step]!.sentence}</p>
+            {error && <p className="error" role="alert">{error}</p>}
+
+            {step === 0 && (
+              !sealed ? (
+                <button className="primary calm" onClick={sealStep} disabled={!!busy} aria-busy={working("seal-story")}>
+                  {working("seal-story") ? <>{spinner}Sealing…</> : <>Seal the secrets<span className="arrow" aria-hidden="true">→</span></>}
+                </button>
+              ) : (
+                <>
+                  <p className="verdict good" role="status">Sealed in your browser. The team can open them; nobody else can.</p>
+                  {secret && <Access secret={secret} />}
+                  <button className="primary" onClick={() => setStep(1)}>Next: the attack<span className="arrow" aria-hidden="true">→</span></button>
+                </>
+              )
+            )}
+
+            {step === 1 && (
+              !attack.done ? (
+                <>
+                  <button className="primary" onClick={attackStep} disabled={!!busy || !sealed} aria-busy={working("attack-story")}>
+                    {working("attack-story") ? <>{spinner}Sending…</> : <>Run the attack<span className="arrow" aria-hidden="true">→</span></>}
                   </button>
-                  <small className="note">{a.note}</small>
-                  <Outcome result={result} />
-                </div>
-              );
-            })}
+                  <Outcome result={attack.result} />
+                </>
+              ) : (
+                <>
+                  <p className="verdict bad" role="status">
+                    {attack.blocked ? "KagamiPQ blocked Cole: his key changed. Dana must approve it." : attack.result?.text}
+                  </p>
+                  <p className="proofline">
+                    {attack.result?.height ? <>Real transaction, succeeded in block {attack.result.height}</> : "The swap was already on chain"}
+                    {attack.result?.tx && <> · <a href={EXPLORER_TX(attack.result.tx)} target="_blank" rel="noreferrer">tx {attack.result.tx.slice(0, 12)}…</a></>}
+                  </p>
+                  <p className="after">{attack.rotated ? "Dana then rotated the secrets:" : "Dana is rotating the secrets…"}</p>
+                  {attack.rotated && secret && <Access secret={secret} />}
+                  <button className="primary calm" onClick={() => setStep(2)} disabled={!attack.rotated || !!busy}>Next: without KagamiPQ<span className="arrow" aria-hidden="true">→</span></button>
+                </>
+              )
+            )}
+
+            {step === 2 && (
+              compared !== "reads" ? (
+                <>
+                  <button className="primary calm" onClick={compareStep} disabled={!!busy || !attack.done} aria-busy={working("compare")}>
+                    {working("compare") ? <>{spinner}Comparing…</> : <>Compare<span className="arrow" aria-hidden="true">→</span></>}
+                  </button>
+                  {compared === "stale" && <p className="verdict" role="status">Cole's key is no longer the attacker's (this demo is shared, and someone may have reset it). Go back to step 2 and run the attack again.</p>}
+                </>
+              ) : (
+                <>
+                  <p className="verdict bad" role="status">The attacker can read the secret ✗</p>
+                  <p className="proofline">Plain QoreSeal sealed a new value to Cole's address, and the attacker's key opened it.</p>
+                  <p className="verdict good">With KagamiPQ: Cole was held back, so the attacker got nothing ✓</p>
+                  <button className="primary calm" onClick={() => { setExtrasOpen(true); document.getElementById("extras")?.scrollIntoView({ behavior: "smooth" }); }}>
+                    Try more attacks<span className="arrow" aria-hidden="true">→</span>
+                  </button>
+                </>
+              )
+            )}
+          </div>
+
+          <div className="more">
+            <button className="tertiary" onClick={startOver} disabled={!!busy} aria-busy={working("reset")} title="Restore every clean key and empty this browser's vault.">
+              {working("reset") ? <>{spinner}Resetting…</> : "Reset demo"}
+            </button>
           </div>
           <p className="synthetic">Real testnet transactions; fictional people and fake secrets. KagamiPQ detects and blocks; it does not prevent an account takeover.</p>
-          <div className="more">
-            <button onClick={() => relay("recover")} disabled={!!busy} aria-busy={busy === "recover"} title="Cole takes the account back and registers a new key of their own.">{busy === "recover" ? <><span className="spinner" aria-hidden="true" />Sending…</> : "Cole recovers"}</button>
-            <button disabled={!!busy} title="Seal a throwaway value to Cole with the standard call." onClick={() => act("compare", async () => {
-              const r = await sealWithoutLog(vaultRef.current, "cole");
-              setComparison(r.attackerReads
-                ? `Plain QoreSeal sealed ${r.value} to Cole's address and THE THIEF CAN READ IT.`
-                : `Plain QoreSeal sealed to Cole's address; ${r.ownerReads ? "only Cole can read it" : "neither Cole's usual keys nor the thief can read it"}.`);
-            })}>Compare: without the log</button>
-            <button className="tertiary" onClick={() => relay("reset")} disabled={!!busy} aria-busy={busy === "reset"} title="Restore every clean key and empty this browser's vault.">{busy === "reset" ? <><span className="spinner" aria-hidden="true" />Resetting…</> : "Reset demo"}</button>
-          </div>
-          <Outcome result={results.recover} />
-          <Outcome result={results.reset} />
-          {comparison && <p className="comparison">{comparison}</p>}
         </div>
       </section>
 
+      <details id="extras" className="fold" open={extrasOpen} onToggle={(e) => setExtrasOpen(e.currentTarget.open)}>
+        <summary>Optional extras: copied key, unsigned key, Cole recovers</summary>
+        <div className="extras">
+          {EXTRAS.map((a) => (
+            <article key={a.id} data-action={a.id}>
+              <button className="primary" onClick={() => relay(a.id)} disabled={!!busy} aria-busy={working(a.id)}>
+                {working(a.id) && results[a.id]?.tone === "pending" ? <>{spinner}Sending…</> : <>{a.title}<span className="arrow" aria-hidden="true">→</span></>}
+              </button>
+              <p className="note">{a.note}</p>
+              <Outcome result={results[a.id]} />
+            </article>
+          ))}
+          <article data-action="recover">
+            <button onClick={() => relay("recover")} disabled={!!busy} aria-busy={working("recover")}>
+              {working("recover") && results.recover?.tone === "pending" ? <>{spinner}Sending…</> : "Cole recovers"}
+            </button>
+            <p className="note">Cole takes the account back and registers a new key of their own. Dana still has to approve it.</p>
+            <Outcome result={results.recover} />
+            {coleNeedsApproval && approving !== "cole" && (
+              <button onClick={() => { setApprovingIn("extras"); setApproving("cole"); setTyped(""); setResealed(false); }} disabled={!!busy}>Approve Cole's key…</button>
+            )}
+            {approvePanel("extras")}
+            {coleApproved && (
+              <>
+                <p className="verdict good">Approved. Cole is back in the team.</p>
+                <button onClick={() => void sealAll(SECRETS).then(() => setResealed(true))} disabled={!!busy}>Seal new secrets</button>
+                {resealed && secret && <Access secret={secret} />}
+              </>
+            )}
+          </article>
+        </div>
+      </details>
+
+      <details className="fold">
+        <summary>Details: team vault, alerts, on-chain anchor and log</summary>
       <div className="columns">
         <div>
           <section>
@@ -292,7 +498,7 @@ export function App() {
                     </dl>
                     <div className="buttons">
                       {/* Only when approval is what is missing: it cannot fix an unsigned or copied key. */}
-                      {changed && v && !v.ok && v.code === "key-not-approved" && <button onClick={() => { setApproving(m.id); setTyped(""); }} disabled={!!busy}>Approve…</button>}
+                      {changed && v && !v.ok && v.code === "key-not-approved" && <button onClick={() => { setApprovingIn("details"); setApproving(m.id); setTyped(""); }} disabled={!!busy}>Approve…</button>}
                       {m.id !== "dana" && <button className="quiet" onClick={() => act("remove", async () => update(await removeMember(vaultRef.current, m.id)))} disabled={!!busy}>Remove</button>}
                     </div>
                   </article>
@@ -305,19 +511,7 @@ export function App() {
               </article>
             </div>
 
-            {approving && (
-              <div className="approve">
-                <h3>Approve {nameOf(approving)}'s new key?</h3>
-                <p>Call {nameOf(approving)} on a channel the account thief does not control and ask them to read the first 8 characters of their key fingerprint.</p>
-                <p>Key on chain: <code>{approvalKey ? fp(approvalKey) : "…"}</code></p>
-                <label>What {nameOf(approving)} read to you <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="first 8 characters" /></label>
-                {typed.replace(/\s/g, "").length >= 8 && !typedMatches && <p className="error">That does not match the key on chain. Do not approve: someone else may hold it.</p>}
-                <div className="buttons">
-                  <button disabled={!typedMatches || !!busy} onClick={() => { update(approveKey(vaultRef.current, approving, approvalKey!)); setApproving(null); void refresh(); }}>Approve this key</button>
-                  <button className="quiet" onClick={() => setApproving(null)}>Cancel</button>
-                </div>
-              </div>
-            )}
+            {approvePanel("details")}
             <p className="device">Cole's own device says their key fingerprint is <code>{fp(colesOwn)}</code></p>
           </section>
 
@@ -380,6 +574,7 @@ export function App() {
           </section>
         </div>
       </div>
+      </details>
     </main>
   );
 }
