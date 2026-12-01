@@ -1,0 +1,33 @@
+{
+  "chain": "qorechain-diana",
+  "evmChainId": 9800,
+  "contract": "0x34cff0d3356fd31feb50e69b45d5de5b9fbd4428",
+  "operator": "0x1Dd774b7b617d9ca362a5c71933549A28ec12bf7",
+  "logId": "f7ae39e756b34002144f4547fd1b169553460f4343c07c1d1d9232d69f4fb48b",
+  "deploy": {
+    "tx": "0x45bf6e829094b9a549d37aaec66e056a4b75768fe40fab84bac5072e09e58aca",
+    "block": 11081679,
+    "receiptStatus": "success",
+    "windowTx": "AA3B000E9616034BD461976E629243ACC1F71844F630F1C1291FC64A0B8064C5"
+  },
+  "anchors": [
+    {
+      "treeSize": 1450,
+      "rootHash": "909f5a9dc2ec41550e0a9482ecf334f225c824d05d74b137adad881647eb269f",
+      "sthSigHash": "e38a2a273573bee8a49843bf08db0e67f181e22e0c594d08af0d4a86becebc92",
+      "tx": "0xf2aee50cc74a12bd2e6d718f0bc9eb55f8708f12834bc065c406910c096e0f4f",
+      "block": 11081692,
+      "receiptStatus": "success",
+      "windowTx": "471F1C9BCA969177E96DAF41D425FAC94158B8F76AF89827E7A0377F1766DEC0"
+    },
+    {
+      "treeSize": 1454,
+      "rootHash": "be31d2a0204400a0051127339437b767958ce2fc5b511265f8d070e8aaec8615",
+      "sthSigHash": "216067be65bcb8fa4ea4c5cb5d63ffee53f40d26b5e7a02bee1a8e1fd26c6275",
+      "tx": "0x51774589e2fe7561a749f123a2c8c0d76f6e05c4b00d2ae4c7b9a346a856b1d7",
+      "block": 11081715,
+      "receiptStatus": "success",
+      "windowTx": "509B84896C9365396E836C6BEBF2DABDC61A1C2745611919C72FF4612F0F77D4"
+    }
+  ]
+}

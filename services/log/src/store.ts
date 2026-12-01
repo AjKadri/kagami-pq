@@ -25,6 +25,8 @@ export class LogStore {
   private readonly leaves: Uint8Array[] = [];
   private readonly ids = new Set<string>();
   private signed?: SignedTreeHead;
+  /** The first head stored for each tree size: the one an anchor commits to. */
+  private readonly bySize = new Map<number, SignedTreeHead>();
   private readonly entriesPath: string;
   private readonly sthPath: string;
 
@@ -40,7 +42,16 @@ export class LogStore {
         throw new Error(`entries on disk do not match the signed tree head of size ${sth.treeSize}: refusing to start`);
       }
       this.signed = sth;
+      this.keep(sth);
     }
+  }
+
+  private keep(sth: SignedTreeHead) {
+    if (!this.bySize.has(sth.treeSize)) this.bySize.set(sth.treeSize, sth);
+  }
+
+  storedHead(size: number): SignedTreeHead | undefined {
+    return this.bySize.get(size);
   }
 
   get size() {
@@ -80,6 +91,7 @@ export class LogStore {
   private persistHead(indexedHeight: number) {
     this.signed = this.sign(Math.max(indexedHeight, this.signed?.indexedHeight ?? 0));
     appendFileSync(this.sthPath, JSON.stringify(this.signed) + "\n");
+    this.keep(this.signed);
   }
 
   /** The current head, re-signed (not persisted) when the indexed height has moved on, so clients can judge freshness. */

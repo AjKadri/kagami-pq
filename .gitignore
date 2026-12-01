@@ -32,3 +32,8 @@ data/
 
 # unapproved bug write-ups and their repro scripts
 spikes/*-repro.ts
+
+contracts/out/
+contracts/cache/
+spikes/s5/out/
+spikes/s5/cache/

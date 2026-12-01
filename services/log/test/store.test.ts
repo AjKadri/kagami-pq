@@ -39,6 +39,19 @@ describe("LogStore", () => {
     expect(new LogStore(d, key).size).toBe(3);
   });
 
+  it("keeps the head it first stored for each size, across restarts and re-signing", () => {
+    const d = dir();
+    const store = new LogStore(d, key);
+    store.append([entry(1), entry(2)], 2);
+    const two = store.storedHead(2)!;
+    store.head(50); // re-signed for freshness: the stored one must not move
+    store.append([entry(3)], 51);
+    const again = new LogStore(d, key);
+    expect(again.storedHead(2)).toEqual(two);
+    expect(again.storedHead(3)?.treeSize).toBe(3);
+    expect(again.storedHead(1)).toBeUndefined();
+  });
+
   it("refuses to start when a stored entry was edited or removed", () => {
     const d = dir();
     new LogStore(d, key).append([entry(1), entry(2)], 2);

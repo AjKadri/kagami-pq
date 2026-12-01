@@ -18,6 +18,8 @@ A secondary one is a copied key (one account registering another's public key). 
 - `packages/kagami-pq` — `safeSeal`, log verification, the monitor rules (all browser-safe)
 - `services/log` — indexer, append-only log and HTTP API (its only write is a verified recipient card)
 - `services/monitor` — follows the verified log, raises alerts, SSE feed
+- `contracts` — `KeyLogAnchor` and its Foundry tests
+- `services/anchor` — anchors tree heads, and the R4 check anyone can run
 - `spikes` — M0 experiments and live acceptance checks against `qorechain-diana`
 
 ## safeSeal
@@ -109,9 +111,41 @@ A key swap or a copied key was flagged within 4 seconds of submitting the transa
 
 An earlier run with the log, monitor and sender on one laptop had a slowest case of 3.6 s ([results](docs/m2-latency.json)).
 
+## On-chain anchor and the R4 check
+
+`contracts/src/KeyLogAnchor.sol` on QoreChain testnet EVM: [`0x34cff0d3356fd31feb50e69b45d5de5b9fbd4428`](https://explore.qore.network/address/0x34cff0d3356fd31feb50e69b45d5de5b9fbd4428?network=testnet) (deploy [`0x45bf6e8290…`](https://explore.qore.network/tx/0x45bf6e829094b9a549d37aaec66e056a4b75768fe40fab84bac5072e09e58aca?network=testnet), receipt success). It stores the log's tree heads (size, root, hash of the log's signature). Only the operator can write, sizes only grow, and nothing written can be changed.
+
+Anyone can hold the live log to it, with no keys and no wallet:
+
+```sh
+pnpm install
+pnpm --filter kagami-anchor check
+```
+
+The check takes the anchors from the chain and the entries from the log, then confirms that the entries give every anchored root, that the log's consistency proofs to its current head verify, and that the log still serves the exact signed heads that were anchored. It ends with `R4 PASS` or `R4 FAIL` (exit code 1).
+
+| Tree size | Root | Block | Anchor tx | EVM receipt |
+|---|---|---|---|---|
+| 1450 | `909f5a9dc2ec4155…` | 11081692 | [`0xf2aee50cc7…`](https://explore.qore.network/tx/0xf2aee50cc74a12bd2e6d718f0bc9eb55f8708f12834bc065c406910c096e0f4f?network=testnet) | success |
+| 1454 | `be31d2a0204400a0…` | 11081715 | [`0x51774589e2…`](https://explore.qore.network/tx/0x51774589e2fe7561a749f123a2c8c0d76f6e05c4b00d2ae4c7b9a346a856b1d7?network=testnet) | success |
+
+The receipt column comes from the EVM receipt, which is what to trust: the explorer may show a reverted EVM call as successful. The full record is in [docs/anchors.json](docs/anchors.json).
+
+Each anchor is sent through an EVM authorisation window opened with a post-quantum (ML-DSA-87) signature, for one transaction, with the anchor contract as the only allowed target. The contract's deployment used an unscoped one-transaction window, because creating a contract has no target.
+
+What this does not do:
+
+- The EVM transaction itself is signed with classical ECDSA; the window bounds what that key can do, it does not make the transaction quantum-safe.
+- The contract does not verify signatures or Merkle consistency. The check above does, off chain.
+- Entries newer than the last anchor are covered only by the operator's signature. Anchoring is run by the operator by hand, not on a schedule.
+
+```sh
+forge test --root contracts     # 11 tests, no libraries needed
+```
+
 ## Limits
 
-- One log operator. Consistency proofs let anyone detect a rewrite between two heads they have seen; they do not stop an operator showing different people different logs.
+- One log operator. Consistency proofs let anyone detect a rewrite between two heads they have seen; they do not stop an operator showing different people different logs. The on-chain anchors give everyone the same heads to compare with, for the entries anchored so far.
 - History starts at whatever the public node still holds when the log first backfills.
 - A proof shows an entry is in the log, not that it is the newest one for an address. Clients must also compare with the key on chain.
 - This detects a swapped key; it does not prevent an account takeover. Someone who controls an account can also sign a valid recipient card for their new key, so a card does not stop that attack; the hold window and the alert are what give people time to react. Senders without a pinned key will seal to the new key once the hold ends.

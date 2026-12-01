@@ -14,7 +14,10 @@ export interface LogSource {
   entries(from: number, limit: number): Promise<{ index: number; entry: LogEntry }[]>;
 }
 
-export function httpSource(base: string): LogSource {
+export function httpSource(base: string): LogSource & {
+  treeHeadAt(size: number): Promise<SignedTreeHead>;
+  consistency(first: number, second: number): Promise<string[]>;
+} {
   const get = async (path: string) => {
     const res = await fetch(base + path, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) throw new Error(`log answered HTTP ${res.status} for ${path}`);
@@ -23,6 +26,8 @@ export function httpSource(base: string): LogSource {
   return {
     logKey: async () => hexToBytes((await get("/v1/log-key")).publicKey),
     treeHead: () => get("/v1/sth"),
+    treeHeadAt: (size) => get(`/v1/sth?size=${size}`),
+    consistency: async (first, second) => (await get(`/v1/proof/consistency?first=${first}&second=${second}`)).proof,
     entries: async (from, limit) => (await get(`/v1/entries?from=${from}&limit=${limit}`)).entries,
   };
 }

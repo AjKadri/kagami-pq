@@ -1,0 +1,23 @@
+{
+  "name": "kagami-anchor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Anchors KagamiPQ tree heads on QoreChain's EVM, and checks the log against them.",
+  "scripts": {
+    "check": "tsx src/check.ts",
+    "anchor": "tsx src/anchor.ts",
+    "deploy-contract": "forge build --root ../../contracts && tsx src/deploy.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@cosmjs/stargate": "^0.39.0",
+    "@qorechain/evm": "0.14.0",
+    "@qorechain/sdk": "0.14.0",
+    "kagami-pq": "workspace:*",
+    "tsx": "^4.19.0",
+    "viem": "^2.58.8"
+  },
+  "devDependencies": { "@types/node": "^22.0.0", "typescript": "^5.6.3" }
+}
