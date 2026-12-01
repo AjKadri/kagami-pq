@@ -200,6 +200,9 @@ importers:
       vite:
         specifier: ^5.4.0
         version: 5.4.21(@types/node@22.20.7)
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@22.20.7)
 
   packages/kagami-pq:
     dependencies:
