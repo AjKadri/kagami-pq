@@ -23,3 +23,9 @@ BUGS.md
 *.log
 .DS_Store
 .claude/
+
+# local planning notes
+KAGAMIPQ_BUILD_PLAN.md
+
+# log and monitor data
+data/

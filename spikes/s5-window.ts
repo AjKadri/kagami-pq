@@ -1,44 +1,18 @@
 /** S5: deploy under an unscoped EVM window, call under a scoped one, from Node with no wallet. */
 import { readFileSync } from "node:fs";
-import { StargateClient } from "@cosmjs/stargate";
-import { buildRegisterPqcKeyMsg, closeEvmWindowMsg, EthNativeSigner, fetchPqcStatus, openEvmWindowMsg, signProofOfPossession } from "@qorechain/sdk";
+import { buildRegisterPqcKeyMsg, closeEvmWindowMsg, fetchPqcStatus, openEvmWindowMsg, signProofOfPossession } from "@qorechain/sdk";
 import { evmWindowCost, evmWindowStatus } from "@qorechain/evm";
-import { createPublicClient, createWalletClient, defineChain, encodeFunctionData, http, keccak256, toHex, type Hex } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { loadOperator } from "./lib/accounts.js";
-import { balanceUqor, CHAIN_ID, confirmTx, EVM_RPC, getJson, REST, RPC } from "./lib/chain.js";
+import { encodeFunctionData, keccak256, toHex, type Hex } from "viem";
+import { balanceUqor, CHAIN_ID, REST } from "./lib/chain.js";
+import { account, native, op, pub, wallet } from "./lib/evm.js";
 
-const op = await loadOperator();
 const balance = await balanceUqor(op.cosmos);
 if (balance === 0n) throw new Error(`operator ${op.cosmos} has no funds yet`);
 console.log({ operator: op.cosmos, evm: op.evm, balanceUqor: balance });
 
-const chain = defineChain({ id: 9800, name: "QoreChain testnet", nativeCurrency: { name: "QOR", symbol: "QOR", decimals: 18 }, rpcUrls: { default: { http: [EVM_RPC] } } });
-const account = privateKeyToAccount(op.privateKey as Hex);
-if (account.address.toLowerCase() !== op.evm.toLowerCase()) throw new Error("EVM key does not match the unified address");
-const pub = createPublicClient({ chain, transport: http() });
-const wallet = createWalletClient({ account, chain, transport: http() });
-
-async function native(messages: Parameters<EthNativeSigner["sign"]>[0]["messages"], signMode: "hybrid" | "classical" = "hybrid") {
-  const { account: acc } = await getJson(`${REST}/cosmos/auth/v1beta1/accounts/${op.cosmos}`);
-  const base = acc.base_account ?? acc;
-  const transport = await StargateClient.connect(RPC);
-  try {
-    const res = await new EthNativeSigner(op, { signMode, rest: REST }).signAndBroadcast(transport, {
-      chainId: CHAIN_ID, accountNumber: BigInt(base.account_number), sequence: BigInt(base.sequence ?? 0),
-      fee: { amount: [{ denom: "uqor", amount: "100000" }], gas: "800000" }, messages,
-    });
-    const onChain = await confirmTx(res.transactionHash);
-    if (onChain.code !== 0) throw new Error(`native tx ${res.transactionHash} failed: ${onChain.rawLog}`);
-    return res.transactionHash;
-  } finally {
-    transport.disconnect();
-  }
-}
-
 if (!(await fetchPqcStatus({ rest: REST, address: op.cosmos })).registered) {
   const proofOfPossession = signProofOfPossession({ chainId: CHAIN_ID, account: op.cosmos, keypair: op.pqc });
-  console.log("PQC key registration:", await native([buildRegisterPqcKeyMsg(op.cosmos, { pqcKeypair: op.pqc, proofOfPossession })], "classical"));
+  console.log("PQC key registration:", await native([buildRegisterPqcKeyMsg(op.cosmos, { pqcKeypair: op.pqc, proofOfPossession })], "classical", "register"));
 }
 
 const GAS = 600_000n;

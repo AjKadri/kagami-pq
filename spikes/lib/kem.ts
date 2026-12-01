@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { createClient, directSignerFromPrivateKey, ensurePqcRegistered, fetchKemKey, msg } from "@qorechain/sdk";
-import { loadAccount } from "./accounts.js";
+import { loadAccount, type Name } from "./accounts.js";
 import { balanceUqor, confirmTx, REST } from "./chain.js";
 
 export const sha3 = (b: Uint8Array) => createHash("sha3-256").update(b).digest("hex");
 
 /** A hybrid-signing client for a persona, with its ML-DSA-87 key registered once. */
-export async function persona(name: "dana" | "bea" | "cole" | "mallory") {
+export async function persona(name: Exclude<Name, "operator">) {
   const a = await loadAccount(name);
   const balance = await balanceUqor(a.native.address);
   if (balance === 0n) throw new Error(`${name} ${a.native.address} has no funds yet`);

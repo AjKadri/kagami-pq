@@ -1,14 +1,17 @@
-/** Create fresh testnet accounts once; afterwards only print public addresses. */
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+/** Create missing testnet accounts; afterwards only print public addresses. */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { generateMnemonic } from "@qorechain/sdk";
 import { loadAccount, loadOperator, NAMES, SECRETS_PATH } from "./lib/accounts.js";
 
-if (!existsSync(SECRETS_PATH)) {
+// Only ever adds missing accounts: an existing mnemonic is never replaced.
+const have: Record<string, string> = existsSync(SECRETS_PATH) ? JSON.parse(readFileSync(SECRETS_PATH, "utf8")) : {};
+const missing = NAMES.filter((n) => !have[n]);
+if (missing.length) {
   mkdirSync(dirname(SECRETS_PATH), { recursive: true, mode: 0o700 });
-  const fresh = Object.fromEntries(NAMES.map((n) => [n, generateMnemonic()]));
-  writeFileSync(SECRETS_PATH, JSON.stringify(fresh, null, 2), { mode: 0o600, flag: "wx" });
-  console.log("created new accounts in .secrets/accounts.json (git-ignored)");
+  for (const n of missing) have[n] = generateMnemonic();
+  writeFileSync(SECRETS_PATH, JSON.stringify(have, null, 2), { mode: 0o600 });
+  console.log(`created accounts for: ${missing.join(", ")}`);
 }
 for (const name of NAMES) {
   if (name === "operator") {

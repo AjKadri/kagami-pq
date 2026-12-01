@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { deriveEvmAccount, deriveNativeAccount, derivePqcCanonical, deriveUnifiedAccount } from "@qorechain/sdk";
 
-export const NAMES = ["dana", "bea", "cole", "mallory", "operator"] as const;
+export const NAMES = ["dana", "ade", "bea", "cole", "mallory", "operator"] as const;
 export type Name = (typeof NAMES)[number];
 
 export const SECRETS_PATH = fileURLToPath(new URL("../../.secrets/accounts.json", import.meta.url));
