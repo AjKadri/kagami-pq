@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "M0 spikes S1-S5 against qorechain-diana",
+  "description": "M0 spikes and live acceptance checks against qorechain-diana",
   "scripts": {
     "accounts": "tsx accounts.ts",
     "s4:preview": "vite build s4 && vite preview s4 --port 5188 --strictPort"
@@ -16,7 +16,8 @@
     "@qorechain/qoreseal": "0.1.0",
     "@qorechain/sdk": "0.14.0",
     "cosmjs-types": "^0.11.0",
-    "viem": "^2.58.8"
+    "viem": "^2.58.8",
+    "kagami-pq": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
