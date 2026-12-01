@@ -12,37 +12,39 @@ export interface Step {
 export const ACTIONS = ["swap", "unbound", "copy", "recover", "reset"] as const;
 export type Action = (typeof ACTIONS)[number];
 
-async function setKey(chain: DemoChain, who: PersonaId, label: DemoKeyLabel, card: boolean): Promise<Step> {
+export type OnSent = (persona: PersonaId, hash: string) => void;
+
+async function setKey(chain: DemoChain, who: PersonaId, label: DemoKeyLabel, card: boolean, onSent: OnSent): Promise<Step> {
   const keys = demoSealKeys(who, label);
   const current = await chain.currentKey(who);
   const same = current !== null && Buffer.from(current.publicKey).equals(Buffer.from(keys.mlkemPublicKey));
-  const tx = same ? undefined : await chain.register(who, keys.mlkemPublicKey);
+  const tx = same ? undefined : await chain.register(who, keys.mlkemPublicKey, (hash) => onSent(who, hash));
   // Submitting a card the log already holds is a no-op there.
   if (card) await chain.submitCard(who, keys);
   const name = DEMO_PERSONAS[who].name;
   return { persona: who, what: same ? `${name} already has the ${label} key` : `${name} registered the ${label} key`, tx };
 }
 
-export async function runAction(chain: DemoChain, action: Action): Promise<Step[]> {
+export async function runAction(chain: DemoChain, action: Action, onSent: OnSent = () => {}): Promise<Step[]> {
   switch (action) {
     case "swap":
       // Someone who controls the account can sign a valid card too, so we do.
-      return [await setKey(chain, "cole", "attacker", true)];
+      return [await setKey(chain, "cole", "attacker", true, onSent)];
     case "unbound":
-      return [await setKey(chain, "cole", "attacker-unbound", false)];
+      return [await setKey(chain, "cole", "attacker-unbound", false, onSent)];
     case "recover":
-      return [await setKey(chain, "cole", "own-1", true)];
+      return [await setKey(chain, "cole", "own-1", true, onSent)];
     case "copy": {
       const bea = await chain.currentKey("bea");
       if (!bea) throw new Error("Bea has no key to copy");
       const mine = await chain.currentKey("mallory");
       if (mine?.sha3 === bea.sha3) return [{ persona: "mallory", what: "Mallory already holds a copy of Bea's key" }];
-      return [{ persona: "mallory", what: "Mallory registered a copy of Bea's public key", tx: await chain.register("mallory", bea.publicKey) }];
+      return [{ persona: "mallory", what: "Mallory registered a copy of Bea's public key", tx: await chain.register("mallory", bea.publicKey, (hash) => onSent("mallory", hash)) }];
     }
     case "reset": {
       const steps: Step[] = [];
-      for (const who of ["dana", "ade", "bea", "cole"] as const) steps.push(await setKey(chain, who, "own-0", true));
-      steps.push(await setKey(chain, "mallory", "own-0", true));
+      for (const who of ["dana", "ade", "bea", "cole"] as const) steps.push(await setKey(chain, who, "own-0", true, onSent));
+      steps.push(await setKey(chain, "mallory", "own-0", true, onSent));
       return steps;
     }
   }

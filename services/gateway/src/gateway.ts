@@ -28,7 +28,7 @@ const CHAIN_ROUTES: { prefix: "/lcd" | "/rpc"; path: RegExp; ttl: number }[] = [
 const SERVICE_ROUTES = {
   "/log": /^(GET \/v1\/|POST \/v1\/cards$)/,
   "/monitor": /^GET \/v1\//,
-  "/relay": /^(GET \/v1\/health$|POST \/v1\/demo\/[a-z]+\?id=[\w-]+$)/,
+  "/relay": /^(GET \/v1\/health$|GET \/v1\/progress\?id=[\w-]+$|POST \/v1\/demo\/[a-z]+\?id=[\w-]+$)/,
 } as const;
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg" };
 

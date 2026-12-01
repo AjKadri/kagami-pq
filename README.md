@@ -66,6 +66,10 @@ Screenshots from the 2026-12-01 run: [swap flagged](docs/m3/1-swap-flagged.jpg),
 
 To serve it as one site: `pnpm --filter web build`, then `pnpm --filter kagami-gateway start` (port 8080) beside the three services. `/health` shows log lag, monitor state and demo account balances. The relay resets the demo after 15 idle minutes; `touch data/relay-disabled` switches it off. All visitors share one chain state.
 
+## Host it
+
+`sh deploy/build.sh` writes `deploy/dist`: one server file (gateway, log, monitor and relay in a single Node 22+ process) and the web app. `deploy/kagami-pq.service` runs it under systemd with a 400 MB memory cap and logs to journald, `deploy/restart.sh` restarts it and waits for `/health.json`, and `deploy/Caddyfile.kagami` is the TLS front. HTTPS is required: the browser's WebCrypto only works in a secure context. Never run two log services with the same signing key.
+
 ## Run the log
 
 ```sh

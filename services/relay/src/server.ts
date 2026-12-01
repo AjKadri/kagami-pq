@@ -19,6 +19,8 @@ type Outcome = { status: number; body: { ok: boolean; action: Action; steps?: St
 
 export function createRelay(chain: DemoChain, options: RelayOptions) {
   const requests = new Map<string, Promise<Outcome>>();
+  /** Hashes the node has accepted, per request, so a page can link them before the block lands. */
+  const progress = new Map<string, { persona: string; hash: string }[]>();
   const perClient = new Map<string, number[]>();
   let today: number[] = [];
   let queue: Promise<unknown> = Promise.resolve();
@@ -34,7 +36,7 @@ export function createRelay(chain: DemoChain, options: RelayOptions) {
     return true;
   };
 
-  const run = (action: Action): Promise<Outcome> => {
+  const run = (action: Action, id?: string): Promise<Outcome> => {
     // Accounts have one sequence number each: never two sends at once.
     const next = queue.then(async (): Promise<Outcome> => {
       pending = action;
@@ -42,7 +44,9 @@ export function createRelay(chain: DemoChain, options: RelayOptions) {
       // Set before sending: a half-finished action still needs cleaning up.
       if (action !== "reset") dirty = true;
       try {
-        const steps = await runAction(chain, action);
+        const steps = await runAction(chain, action, (persona, hash) => {
+          if (id) progress.get(id)?.push({ persona, hash });
+        });
         if (action === "reset") dirty = false;
         return { status: 200, body: { ok: true, action, steps } };
       } catch (err) {
@@ -91,6 +95,11 @@ export function createRelay(chain: DemoChain, options: RelayOptions) {
       return send(res, 200, { ok: !options.disabled() && !low.length, disabled: options.disabled(), pending, balancesQor, lowBalance: low });
     }
 
+    if (req.method === "GET" && path === "/v1/progress") {
+      const asked = new URL(req.url!, "http://relay").searchParams.get("id") ?? "";
+      return send(res, 200, { sent: progress.get(asked) ?? [] });
+    }
+
     const action = /^\/v1\/demo\/([a-z]+)$/.exec(path)?.[1] as Action | undefined;
     if (req.method !== "POST" || !action || !ACTIONS.includes(action)) return send(res, 404, { error: "not found" });
     if (options.disabled()) return send(res, 503, { ok: false, action, error: "the demo relay is switched off" });
@@ -102,9 +111,14 @@ export function createRelay(chain: DemoChain, options: RelayOptions) {
       if (!allow(options.clientOf?.(req) ?? req.socket.remoteAddress ?? "?")) {
         return send(res, 429, { ok: false, action, error: "the demo's transaction limit is reached, try again later" });
       }
-      outcome = run(action);
+      progress.set(id, []);
+      outcome = run(action, id);
       requests.set(id, outcome);
-      if (requests.size > 500) requests.delete(requests.keys().next().value!);
+      if (requests.size > 500) {
+        const oldest = requests.keys().next().value!;
+        requests.delete(oldest);
+        progress.delete(oldest);
+      }
     }
     const { status, body } = await outcome;
     send(res, status, body);

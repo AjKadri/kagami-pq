@@ -12,8 +12,9 @@ async function relay(options: Partial<RelayOptions> = {}) {
   const sent: string[] = [];
   const chain: DemoChain = {
     currentKey: async (who) => (keys.has(who) ? { publicKey: keys.get(who)!, sha3: keyFingerprint(keys.get(who)!) } : null),
-    register: async (who, k) => {
-      await new Promise((r) => setTimeout(r, 20));
+    register: async (who, k, onSent) => {
+      onSent?.(`H${sent.length + 1}`);
+      await new Promise((r) => setTimeout(r, options.autoResetMs ? 20 : 100));
       keys.set(who, k);
       sent.push(who);
       return { hash: `H${sent.length}`, height: sent.length };
@@ -29,7 +30,8 @@ async function relay(options: Partial<RelayOptions> = {}) {
     const res = await fetch(`${base}/v1/demo/${action}?id=${id}`, { method: "POST" });
     return { status: res.status, body: (await res.json()) as any };
   };
-  return { post, sent };
+  const progress = async (id: string) => ((await (await fetch(`${base}/v1/progress?id=${id}`)).json()) as any).sent;
+  return { post, sent, progress };
 }
 
 describe("relay", () => {
@@ -38,6 +40,14 @@ describe("relay", () => {
     const [a, b] = await Promise.all([post("swap", "request-1"), post("swap", "request-1")]);
     expect(a.body).toEqual(b.body);
     expect(sent).toEqual(["cole"]);
+  });
+  it("shows a transaction hash while the block is still pending", async () => {
+    const { post, progress, sent } = await relay();
+    const done = post("swap", "request-1");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(sent).toEqual([]);
+    expect(await progress("request-1")).toEqual([{ persona: "cole", hash: "H1" }]);
+    await done;
   });
   it("sends nothing when the chain already shows the result", async () => {
     const { post, sent } = await relay();

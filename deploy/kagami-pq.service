@@ -1,0 +1,37 @@
+[Unit]
+Description=KagamiPQ demo (log, monitor, relay and web in one process)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+DynamicUser=yes
+StateDirectory=kagami-pq
+ExecStart=/usr/bin/node --max-old-space-size=256 /opt/kagami-pq/server.mjs
+# Secrets stay readable by root only; systemd hands copies to this service.
+LoadCredential=accounts.json:/etc/kagami-pq/accounts.json
+LoadCredential=log-key.json:/etc/kagami-pq/log-key.json
+Environment=ACCOUNTS_PATH=%d/accounts.json
+Environment=LOG_KEY_PATH=%d/log-key.json
+Environment=LOG_DATA_DIR=%S/kagami-pq/log
+Environment=MONITOR_DATA_DIR=%S/kagami-pq/monitor
+Environment=RELAY_KILL_FILE=%S/kagami-pq/relay-disabled
+Environment=WEB_ROOT=/opt/kagami-pq/web
+Restart=always
+RestartSec=5
+# Leave room on a small shared machine.
+MemoryHigh=320M
+MemoryMax=400M
+CPUWeight=50
+TasksMax=64
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# journald rotates; this stops a fault from flooding it.
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=200
+
+[Install]
+WantedBy=multi-user.target

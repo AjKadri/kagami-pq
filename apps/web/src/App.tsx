@@ -94,8 +94,27 @@ export function App() {
     act(action, async () => {
       setComparison(null);
       setNotice({ text: "Transaction sent, waiting for the block…" });
-      const res = await fetch(`/relay/v1/demo/${action}?id=${crypto.randomUUID()}`, { method: "POST" });
-      const body = await res.json().catch(() => ({ error: `the relay answered HTTP ${res.status}` }));
+      const id = crypto.randomUUID();
+      // Link the transaction as soon as the node has it, without waiting for the block.
+      const watch = setInterval(() => {
+        void fetch(`/relay/v1/progress?id=${id}`)
+          .then((r) => r.json())
+          .then(({ sent }) => {
+            const last = sent?.at(-1);
+            if (last && watching) setNotice({ text: "Transaction sent, waiting for the block:", tx: last.hash });
+          })
+          .catch(() => {});
+      }, 500);
+      let watching = true;
+      let res: Response;
+      let body: any;
+      try {
+        res = await fetch(`/relay/v1/demo/${action}?id=${id}`, { method: "POST" });
+        body = await res.json().catch(() => ({ error: `the relay answered HTTP ${res.status}` }));
+      } finally {
+        watching = false;
+        clearInterval(watch);
+      }
       if (!body.ok) {
         setNotice(null);
         throw new Error(body.error);

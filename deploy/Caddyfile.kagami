@@ -1,0 +1,10 @@
+kagami.ajkadri.dev {
+	# The alert feed is a stream: do not compress it, or it can be held back.
+	@compressible not path /monitor/v1/feed
+	encode @compressible zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+	reverse_proxy 127.0.0.1:8790
+}

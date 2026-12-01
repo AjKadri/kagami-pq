@@ -14,7 +14,8 @@ const ACCOUNTS = process.env.ACCOUNTS_PATH ?? fileURLToPath(new URL("../../../.s
 
 export interface DemoChain {
   currentKey(who: PersonaId): Promise<{ publicKey: Uint8Array; sha3: string } | null>;
-  register(who: PersonaId, publicKey: Uint8Array): Promise<{ hash: string; height: number }>;
+  /** `onSent` gets the hash as soon as the node accepts the transaction, before it is in a block. */
+  register(who: PersonaId, publicKey: Uint8Array, onSent?: (hash: string) => void): Promise<{ hash: string; height: number }>;
   submitCard(who: PersonaId, keys: SealKeyPair): Promise<void>;
   balanceUqor(who: PersonaId): Promise<bigint>;
 }
@@ -41,13 +42,15 @@ export const testnet: DemoChain = {
     return { publicKey, sha3: keyFingerprint(publicKey) };
   },
 
-  async register(who, publicKey) {
+  async register(who, publicKey, onSent) {
     const { native, pqc } = await account(who);
     const client = createClient({ network: "testnet" });
     const signer = await directSignerFromPrivateKey(native.privateKey, "qor");
     const tx = await client.connectTx(signer, { pqcKeypair: pqc });
     await ensurePqcRegistered(tx, { pqcKeypair: pqc, rest: REST });
-    const sent = await tx.signAndBroadcast([msg.pqc.registerKemKey({ sender: native.address, publicKey })], "auto");
+    // "sync" returns once the node has accepted the transaction; the loop below waits for the block.
+    const sent = await tx.signAndBroadcast([msg.pqc.registerKemKey({ sender: native.address, publicKey })], "auto", undefined, { mode: "sync" });
+    onSent?.(sent.transactionHash);
     // Success is what the chain says about the included tx, not that broadcast replied.
     for (let i = 0; ; i++) {
       try {
