@@ -247,7 +247,7 @@ export function App() {
         </div>
 
         <div>
-          <section>
+          <section className="attack">
             <h2>Attack it</h2>
             <p>Each button sends a real testnet transaction.</p>
             {ACTIONS.map((a) => (
