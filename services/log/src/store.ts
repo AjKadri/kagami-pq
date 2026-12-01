@@ -7,7 +7,9 @@ import {
 } from "kagami-pq";
 import type { KeyPair } from "@qorechain/pqc";
 
-const idOf = (e: LogEntry) => `${e.txHash}:${e.eventIndex}`;
+/** One entry per chain event, and one per card for a given key: the same card cannot be logged twice. */
+const idOf = (e: LogEntry) =>
+  e.kind === "card" ? `card:${e.address}:${e.kemKeySha3}:${e.card.x25519PublicKey}` : `${e.txHash}:${e.eventIndex}`;
 
 /** Parse a JSON-lines file, dropping a final line cut short by a crash. */
 function readLines<T>(path: string): T[] {

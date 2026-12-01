@@ -22,7 +22,7 @@ for (const [run, index] of [0, 1, 0].entries()) {
   const watcher = (async () => {
     while (!seen && !done) {
       const view = await get(`/v1/address/${dana.native.address}`);
-      const hit = view.entries.find((e: any) => !known.has(e.entry.txHash));
+      const hit = view.entries.find((e: any) => e.entry.txHash && !known.has(e.entry.txHash));
       if (hit) seen = { ...hit, head: view.head, at: Date.now() };
       else await new Promise((r) => setTimeout(r, 100));
     }
@@ -37,7 +37,7 @@ for (const [run, index] of [0, 1, 0].entries()) {
   const inclusion = await get(`/v1/proof/inclusion?index=${seen.index}&size=${sth.treeSize}`);
   const consistency = await get(`/v1/proof/consistency?first=${before.treeSize}&second=${sth.treeSize}`);
   const checks = {
-    sameTx: seen.entry.txHash === tx.hash,
+    sameTx: seen.entry.kind !== "card" && seen.entry.txHash === tx.hash,
     keyHashMatches: seen.entry.kemKeySha3 === sha3(mine),
     blocksAfterTx: seen.head - tx.height,
     msFromSend: seen.at - sentAt,

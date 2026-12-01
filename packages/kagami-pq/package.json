@@ -5,8 +5,20 @@
   "type": "module",
   "license": "Apache-2.0",
   "description": "Verification for the KagamiPQ KEM key transparency log.",
-  "exports": { ".": "./src/index.ts" },
-  "scripts": { "test": "vitest run", "typecheck": "tsc -p tsconfig.json" },
-  "dependencies": { "@noble/hashes": "^2.0.0", "@qorechain/pqc": "0.2.3" },
-  "devDependencies": { "typescript": "^5.6.3", "vitest": "^3.2.0" }
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.0.0",
+    "@qorechain/pqc": "0.2.3",
+    "@qorechain/qoreseal": "0.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vitest": "^3.2.0"
+  }
 }

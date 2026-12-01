@@ -1,4 +1,5 @@
 /** What the log records, and the exact bytes that are hashed into the tree. */
+import type { RecipientCard } from "@qorechain/qoreseal";
 import { utf8ToBytes } from "@noble/hashes/utils.js";
 import { leafHash } from "./merkle.js";
 
@@ -15,7 +16,21 @@ export interface KemEntry {
   kemKeySha3: string | null;
 }
 
-export type LogEntry = KemEntry;
+/** A recipient card the log accepted after verifying it against the account's keys on chain. */
+export interface CardEntry {
+  v: 1;
+  kind: "card";
+  address: string;
+  /** The registered key the card names. */
+  kemKeySha3: string;
+  /** Chain head when the log accepted it. */
+  receivedHeight: number;
+  card: RecipientCard;
+}
+
+export type LogEntry = KemEntry | CardEntry;
+
+export const isKemEntry = (e: LogEntry): e is KemEntry => e.kind !== "card";
 
 /** JSON with object keys sorted, so every implementation hashes the same bytes. */
 export function canonicalJson(value: unknown): string {

@@ -3,7 +3,7 @@
  * commit; tx_search backfills history and fills any gap after a disconnect.
  */
 import { createHash } from "node:crypto";
-import { chainOrder, type KemEntry, type LogEntry } from "kagami-pq";
+import { chainOrder, isKemEntry, type KemEntry, type LogEntry } from "kagami-pq";
 import { headHeight, searchTxs, sleep, WS, type TxRecord } from "./chain.js";
 import { entriesFromTx } from "./events.js";
 import type { LogStore } from "./store.js";
@@ -30,7 +30,7 @@ export class Indexer {
   private timer?: NodeJS.Timeout;
 
   constructor(private readonly store: LogStore) {
-    for (const e of store.entries) this.indexedHeight = Math.max(this.indexedHeight, e.height);
+    for (const e of store.entries.filter(isKemEntry)) this.indexedHeight = Math.max(this.indexedHeight, e.height);
   }
 
   onAppend(listener: (a: Appended) => void) {
@@ -39,6 +39,16 @@ export class Indexer {
 
   get lag() {
     return Math.max(0, this.head - this.indexedHeight);
+  }
+
+  /** Append a verified card, in the same queue as chain events. */
+  addCard(entry: LogEntry) {
+    return this.serial(async () => this.publish(this.store.append([entry], this.indexedHeight), false));
+  }
+
+  private publish(added: { index: number; entry: LogEntry }[], backfill: boolean) {
+    for (const a of added) for (const l of this.listeners) l({ ...a, headAtAppend: this.head, backfill });
+    return added;
   }
 
   /** All writes go through one chain, so the log order is never racy. */
@@ -57,7 +67,7 @@ export class Indexer {
     const fresh = found.filter((e) => !this.store.has(e)).sort(chainOrder);
     const added = this.store.append(fresh, through);
     this.indexedHeight = Math.max(this.indexedHeight, through);
-    for (const a of added) for (const l of this.listeners) l({ ...a, headAtAppend: this.head, backfill });
+    this.publish(added, backfill);
   }
 
   /** Read everything between the last indexed height and the current head. */

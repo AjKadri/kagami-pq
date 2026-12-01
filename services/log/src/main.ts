@@ -12,7 +12,9 @@ const indexer = new Indexer(store);
 const port = Number(process.env.LOG_PORT ?? 8787);
 
 indexer.onAppend(({ index, entry, headAtAppend, backfill }) => {
-  if (!backfill) console.log(`#${index} ${entry.kind} ${entry.address} height ${entry.height} (head ${headAtAppend}) ${entry.txHash}`);
+  if (backfill) return;
+  const where = entry.kind === "card" ? "accepted" : `height ${entry.height} ${entry.txHash}`;
+  console.log(`#${index} ${entry.kind} ${entry.address} ${where} (head ${headAtAppend})`);
 });
 createLogServer(store, indexer, key.publicKey).listen(port, process.env.LOG_HOST ?? "127.0.0.1", () =>
   console.log(`log ${logIdOf(key.publicKey).slice(0, 16)} listening on :${port}, ${store.size} stored entries`),

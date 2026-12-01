@@ -1,0 +1,70 @@
+/**
+ * Follows the log as an outside party would: it acts only on entries that hash
+ * to a tree head signed by the pinned log key. Because it keeps every earlier
+ * leaf, a head that rewrote history cannot match.
+ */
+import {
+  entryLeafHash, logIdOf, rootHash, verifyTreeHead, type LogEntry, type SignedTreeHead,
+} from "kagami-pq";
+
+export interface LogSource {
+  logKey(): Promise<Uint8Array>;
+  treeHead(): Promise<SignedTreeHead>;
+  entries(from: number, limit: number): Promise<{ index: number; entry: LogEntry }[]>;
+}
+
+export function httpSource(base: string): LogSource {
+  const get = async (path: string) => {
+    const res = await fetch(base + path, { signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) throw new Error(`log answered HTTP ${res.status} for ${path}`);
+    return res.json() as Promise<any>;
+  };
+  return {
+    logKey: async () => new Uint8Array(Buffer.from((await get("/v1/log-key")).publicKey, "hex")),
+    treeHead: () => get("/v1/sth"),
+    entries: async (from, limit) => (await get(`/v1/entries?from=${from}&limit=${limit}`)).entries,
+  };
+}
+
+export class LogInconsistent extends Error {}
+
+export class Follower {
+  private leaves: Uint8Array[] = [];
+  private publicKey?: Uint8Array;
+  head?: SignedTreeHead;
+
+  constructor(private readonly source: LogSource, private readonly logId: string) {}
+
+  get size() {
+    return this.leaves.length;
+  }
+
+  /** New verified entries since the last call. Throws, and accepts nothing, if the log does not check out. */
+  async poll(): Promise<{ index: number; entry: LogEntry }[]> {
+    if (!this.publicKey) {
+      const key = await this.source.logKey();
+      if (logIdOf(key) !== this.logId) throw new LogInconsistent(`log key ${logIdOf(key)} is not the pinned log ${this.logId}`);
+      this.publicKey = key;
+    }
+    const sth = await this.source.treeHead();
+    if (!verifyTreeHead(sth, this.publicKey)) throw new LogInconsistent("tree head signature does not verify");
+    if (sth.treeSize < this.size) throw new LogInconsistent(`log shrank from ${this.size} to ${sth.treeSize}`);
+
+    const fresh: { index: number; entry: LogEntry }[] = [];
+    const leaves = [...this.leaves];
+    while (leaves.length < sth.treeSize) {
+      const page = await this.source.entries(leaves.length, Math.min(1000, sth.treeSize - leaves.length));
+      if (page.length === 0) throw new LogInconsistent("log serves fewer entries than it signed");
+      for (const item of page) {
+        fresh.push({ index: leaves.length, entry: item.entry });
+        leaves.push(entryLeafHash(item.entry));
+      }
+    }
+    // Recomputing over unchanged sizes is skipped only when nothing could differ.
+    const unchanged = fresh.length === 0 && this.head?.treeSize === sth.treeSize && this.head.rootHash === sth.rootHash;
+    if (!unchanged && rootHash(leaves) !== sth.rootHash) throw new LogInconsistent(`entries do not match the signed root at size ${sth.treeSize}`);
+    this.leaves = leaves;
+    this.head = sth;
+    return fresh;
+  }
+}

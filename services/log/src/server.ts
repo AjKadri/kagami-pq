@@ -1,6 +1,10 @@
-/** Read-only HTTP API over the log. Everything it returns can be checked by the client. */
-import { createServer, type ServerResponse } from "node:http";
+/**
+ * HTTP API over the log. Everything it returns can be checked by the client. The
+ * only write is a recipient card, which must verify against the chain.
+ */
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { logIdOf } from "kagami-pq";
+import { verifyCard } from "./cards.js";
 import type { Indexer } from "./indexer.js";
 import type { LogStore } from "./store.js";
 
@@ -9,8 +13,31 @@ export function send(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 
+async function readBody(req: IncomingMessage, limit = 32_768): Promise<string> {
+  let body = "";
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > limit) throw new RangeError("body too large");
+  }
+  return body;
+}
+
+/** At most `max` card submissions per client per minute: each one costs chain queries. */
+function limiter(max: number) {
+  const hits = new Map<string, number[]>();
+  return (who: string) => {
+    const now = Date.now();
+    const recent = (hits.get(who) ?? []).filter((t) => now - t < 60_000);
+    hits.set(who, recent);
+    if (recent.length >= max) return false;
+    recent.push(now);
+    return true;
+  };
+}
+
 export function createLogServer(store: LogStore, indexer: Indexer, publicKey: Uint8Array) {
-  return createServer((req, res) => {
+  const allowCard = limiter(20);
+  return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://log");
       const int = (name: string, fallback?: number) => {
@@ -19,8 +46,24 @@ export function createLogServer(store: LogStore, indexer: Indexer, publicKey: Ui
         if (n === undefined || !Number.isSafeInteger(n) || n < 0) throw new RangeError(`missing or bad "${name}"`);
         return n;
       };
-      if (req.method !== "GET") return send(res, 405, { error: "read only" });
       const path = url.pathname;
+      if (req.method === "OPTIONS") {
+        res.writeHead(204, { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET, POST" });
+        return res.end();
+      }
+      if (req.method === "POST" && path === "/v1/cards") {
+        if (!allowCard(req.socket.remoteAddress ?? "?")) return send(res, 429, { error: "too many cards, try again in a minute" });
+        let card;
+        try {
+          card = JSON.parse(await readBody(req));
+        } catch {
+          throw new RangeError("body is not a JSON card");
+        }
+        const entry = await verifyCard(card, indexer.head);
+        const added = await indexer.addCard(entry);
+        return send(res, added.length ? 201 : 200, { logged: added.length > 0, index: added[0]?.index, kemKeySha3: entry.kemKeySha3 });
+      }
+      if (req.method !== "GET") return send(res, 405, { error: "method not allowed" });
       if (path === "/v1/log-key") return send(res, 200, { logId: logIdOf(publicKey), algorithm: "ML-DSA-87", publicKey: Buffer.from(publicKey).toString("hex") });
       if (path === "/v1/health") {
         return send(res, 200, {

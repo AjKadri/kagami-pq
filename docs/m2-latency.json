@@ -1,0 +1,295 @@
+{
+  "measuredAt": "2026-12-01T01:14:01.820Z",
+  "summary": {
+    "swap": {
+      "msFromSubmit": {
+        "runs": 10,
+        "min": 1868,
+        "median": 2590,
+        "max": 3589
+      },
+      "msFromBlockTime": {
+        "runs": 10,
+        "min": 1797,
+        "median": 2084,
+        "max": 2388
+      }
+    },
+    "copy": {
+      "msFromSubmit": {
+        "runs": 10,
+        "min": 1747,
+        "median": 2708,
+        "max": 3298
+      },
+      "msFromBlockTime": {
+        "runs": 10,
+        "min": 1675,
+        "median": 2209,
+        "max": 2624
+      }
+    }
+  },
+  "results": [
+    {
+      "attack": "swap",
+      "run": 1,
+      "rule": "R1",
+      "address": "qor10r8dwnh9fa56qzke4qrltkcqse9amh6k50k35k",
+      "txHash": "48601A08B1383CF30B153C49B8F2852A2CD71C463616C0F8681B571EBF6C1C14",
+      "height": 11059529,
+      "msFromSubmit": 3415,
+      "msFromBlockTime": 1996,
+      "alsoRaised": [
+        "R3"
+      ]
+    },
+    {
+      "attack": "swap",
+      "run": 2,
+      "rule": "R1",
+      "address": "qor10r8dwnh9fa56qzke4qrltkcqse9amh6k50k35k",
+      "txHash": "2C2A83F9DC6E4EE78C5059D6237E5D732B70B8FC9B0B6056AB83ED8DD4ACC0BA",
+      "height": 11059532,
+      "msFromSubmit": 3191,
+      "msFromBlockTime": 2203,
+      "alsoRaised": []
+    },
+    {
+      "attack": "swap",
+      "run": 3,
+      "rule": "R1",
+      "address": "qor10r8dwnh9fa56qzke4qrltkcqse9amh6k50k35k",
+      "txHash": "90FA12023C22111DF7E15618433D027C89941723170094A5E59ADBBF645C3E2B",
+      "height": 11059535,
+      "msFromSubmit": 2590,
+      "msFromBlockTime": 1859,
+      "alsoRaised": [
+        "R3"
+      ]
+    },
+    {
+      "attack": "swap",
+      "run": 4,
+      "rule": "R1",
+      "address": "qor10r8dwnh9fa56qzke4qrltkcqse9amh6k50k35k",
+      "txHash": "8114F1626879467DD9F598C6B290F23079AF747D388C52F8726F88FE28D20B82",
+      "height": 11059538,
+      "msFromSubmit": 2532,
+      "msFromBlockTime": 2076,
+      "alsoRaised": []
+    },
+    {
+      "attack": "swap",
+      "run": 5,
+      "rule": "R1",
+      "address": "qor10r8dwnh9fa56qzke4qrltkcqse9amh6k50k35k",
+      "txHash": "F8FE6A6A2C17D004DADB42284FA5D25BB7E295B2EBB17B3F474DABC08C3FFF85",
+      "height": 11059541,
+      "msFromSubmit": 2466,
+      "msFromBlockTime": 2084,
+      "alsoRaised": [
+        "R3"
+      ]
+    },
+    {
+      "attack": "swap",
+      "run": 6,
+      "rule": "R1",
+      "address": "qor10r8dwnh9fa56qzke4qrltkcqse9amh6k50k35k",
+      "txHash": "8AB2E558A0CA1E99BE3BFBD40FDDDDF7A7B0F89DF90141680637F5FCF81A1A28",
+      "height": 11059544,
+      "msFromSubmit": 2327,
+      "msFromBlockTime": 2211,
+      "alsoRaised": []
+    },
+    {
+      "attack": "swap",
+      "run": 7,
+      "rule": "R1",
+      "address": "qor10r8dwnh9fa56qzke4qrltkcqse9amh6k50k35k",
+      "txHash": "7809DE089751C246DEAA55A1FC0DDAC1B83862ECAC3EC93A3B0D29FE3605A630",
+      "height": 11059547,
+      "msFromSubmit": 1868,
+      "msFromBlockTime": 1989,
+      "alsoRaised": [
+        "R3"
+      ]
+    },
+    {
+      "attack": "swap",
+      "run": 8,
+      "rule": "R1",
+      "address": "qor10r8dwnh9fa56qzke4qrltkcqse9amh6k50k35k",
+      "txHash": "3ED61DB395646A75C6C518E0FCA0C4299F81493AC5C3A288C63E01737DB45505",
+      "height": 11059550,
+      "msFromSubmit": 2019,
+      "msFromBlockTime": 2099,
+      "alsoRaised": []
+    },
+    {
+      "attack": "swap",
+      "run": 9,
+      "rule": "R1",
+      "address": "qor10r8dwnh9fa56qzke4qrltkcqse9amh6k50k35k",
+      "txHash": "F7F68166B29312935CC71CB4166E0326C4ED74D6C83C5125C22671BD46BF8E40",
+      "height": 11059554,
+      "msFromSubmit": 3589,
+      "msFromBlockTime": 2388,
+      "alsoRaised": [
+        "R3"
+      ]
+    },
+    {
+      "attack": "swap",
+      "run": 10,
+      "rule": "R1",
+      "address": "qor10r8dwnh9fa56qzke4qrltkcqse9amh6k50k35k",
+      "txHash": "D504D7080C01E8B2D193E047EEDAB13CA4F16358675852471CF5C3588BE43A41",
+      "height": 11059557,
+      "msFromSubmit": 2952,
+      "msFromBlockTime": 1797,
+      "alsoRaised": []
+    },
+    {
+      "attack": "copy",
+      "run": 1,
+      "rule": "R2",
+      "address": "qor1c66l0pj8rewvdfkpyplta4n65thy47v829tv9c",
+      "txHash": "CCEA0EBDB8C5E2451AB5559C3344F0AF1DC71DDA794ECCBE0AC8154D5EB0439C",
+      "height": 11059563,
+      "msFromSubmit": 1906,
+      "msFromBlockTime": 1742,
+      "alsoRaised": [
+        "R1",
+        "R3"
+      ]
+    },
+    {
+      "attack": "copy",
+      "run": 2,
+      "rule": "R2",
+      "address": "qor1c66l0pj8rewvdfkpyplta4n65thy47v829tv9c",
+      "txHash": "C026E5B77C7EA70D7D345BFB67F2B70E396F16B2F81E899718F3FEDB2E1673AA",
+      "height": 11059569,
+      "msFromSubmit": 1939,
+      "msFromBlockTime": 1766,
+      "alsoRaised": [
+        "R1",
+        "R3"
+      ]
+    },
+    {
+      "attack": "copy",
+      "run": 3,
+      "rule": "R2",
+      "address": "qor1c66l0pj8rewvdfkpyplta4n65thy47v829tv9c",
+      "txHash": "4D8E988EA5F7AA4F6AE90C8BC792D605452D807FA5DC3D04FFEA320C0C60B8AA",
+      "height": 11059575,
+      "msFromSubmit": 2708,
+      "msFromBlockTime": 2303,
+      "alsoRaised": [
+        "R1",
+        "R3"
+      ]
+    },
+    {
+      "attack": "copy",
+      "run": 4,
+      "rule": "R2",
+      "address": "qor1c66l0pj8rewvdfkpyplta4n65thy47v829tv9c",
+      "txHash": "FB9CB95847B377FCADD5D3D6304A62530B11DB7E94FB59EEA70AB4A3A8451F83",
+      "height": 11059581,
+      "msFromSubmit": 3031,
+      "msFromBlockTime": 2209,
+      "alsoRaised": [
+        "R1",
+        "R3"
+      ]
+    },
+    {
+      "attack": "copy",
+      "run": 5,
+      "rule": "R2",
+      "address": "qor1c66l0pj8rewvdfkpyplta4n65thy47v829tv9c",
+      "txHash": "257306AB28C7CD9C3AA0328790255F246CC0783D614207BC330BA7EEF6A44E11",
+      "height": 11059586,
+      "msFromSubmit": 1747,
+      "msFromBlockTime": 1775,
+      "alsoRaised": [
+        "R1",
+        "R3"
+      ]
+    },
+    {
+      "attack": "copy",
+      "run": 6,
+      "rule": "R2",
+      "address": "qor1c66l0pj8rewvdfkpyplta4n65thy47v829tv9c",
+      "txHash": "03420D444AA7920C7930C6FDCB42D6884AFB707BF11D018C71A468EA0661BE8E",
+      "height": 11059592,
+      "msFromSubmit": 2465,
+      "msFromBlockTime": 2302,
+      "alsoRaised": [
+        "R1",
+        "R3"
+      ]
+    },
+    {
+      "attack": "copy",
+      "run": 7,
+      "rule": "R2",
+      "address": "qor1c66l0pj8rewvdfkpyplta4n65thy47v829tv9c",
+      "txHash": "95B0842BCAAE25C50C16BA17E7171BCC6B34B88510EC3054B42B722DBBC728D8",
+      "height": 11059598,
+      "msFromSubmit": 2799,
+      "msFromBlockTime": 2214,
+      "alsoRaised": [
+        "R1",
+        "R3"
+      ]
+    },
+    {
+      "attack": "copy",
+      "run": 8,
+      "rule": "R2",
+      "address": "qor1c66l0pj8rewvdfkpyplta4n65thy47v829tv9c",
+      "txHash": "6DE7831FE3440344C46F99B8ABFBEE0053A414CB9E41A77C1854353ABDFF8091",
+      "height": 11059604,
+      "msFromSubmit": 3298,
+      "msFromBlockTime": 2624,
+      "alsoRaised": [
+        "R1",
+        "R3"
+      ]
+    },
+    {
+      "attack": "copy",
+      "run": 9,
+      "rule": "R2",
+      "address": "qor1c66l0pj8rewvdfkpyplta4n65thy47v829tv9c",
+      "txHash": "1689EA060555E2A293A96935302AD87187BE34D8CBB6E1BCD1A6D937311DC9AA",
+      "height": 11059610,
+      "msFromSubmit": 3100,
+      "msFromBlockTime": 2090,
+      "alsoRaised": [
+        "R1",
+        "R3"
+      ]
+    },
+    {
+      "attack": "copy",
+      "run": 10,
+      "rule": "R2",
+      "address": "qor1c66l0pj8rewvdfkpyplta4n65thy47v829tv9c",
+      "txHash": "3A081B19EE0CB140C793EAF07AA160FC02AAC590EE78CA2C50B441F505AB4F51",
+      "height": 11059616,
+      "msFromSubmit": 2613,
+      "msFromBlockTime": 1675,
+      "alsoRaised": [
+        "R1",
+        "R3"
+      ]
+    }
+  ]
+}
