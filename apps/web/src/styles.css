@@ -1,0 +1,33 @@
+:root { color-scheme: light dark; --line: color-mix(in srgb, currentColor 18%, transparent); --bad: #c62828; --good: #1b7f3b; }
+@media (prefers-color-scheme: dark) { :root { --bad: #ff8a80; --good: #7ddc93; } }
+body { margin: 0; font: 15px/1.45 system-ui, sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 1rem; }
+h1 { margin: 0; } h2 { font-size: 1.15rem; margin-top: 0; } h3 { font-size: 1rem; }
+header p { margin: .25rem 0; }
+.synthetic { font-size: .85rem; opacity: .75; }
+.columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
+@media (max-width: 860px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+section, .approve, article { border: 1px solid var(--line); border-radius: 8px; padding: .8rem 1rem; margin-top: 1rem; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .4rem .3rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: .8rem; opacity: .7; }
+td small, li small { display: block; opacity: .65; font-size: .78rem; }
+code { font-size: .82rem; overflow-wrap: anywhere; }
+.badge { display: inline-block; border: 1px solid var(--line); border-radius: 99px; padding: 0 .5rem; font-size: .8rem; }
+.ok, .good { color: var(--good); } .bad, .skipped, .error { color: var(--bad); }
+.error, .notice, .comparison { border: 1px solid currentColor; border-radius: 6px; padding: .5rem .75rem; }
+button { font: inherit; padding: .35rem .75rem; border-radius: 6px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button.danger { color: var(--bad); font-weight: 600; min-width: 12rem; }
+button.quiet { opacity: .75; }
+.buttons { display: flex; gap: .4rem; flex-wrap: wrap; }
+.row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.row button { margin-left: auto; }
+.action { display: flex; gap: .6rem; align-items: center; }
+.action button { flex: 0 0 12rem; }
+.action span { font-size: .85rem; opacity: .75; }
+.device { border-top: 1px dashed var(--line); padding-top: .6rem; }
+.cipher { opacity: .55; margin-bottom: 0; }
+ul.alerts, ul.history { list-style: none; padding: 0; margin: 0; }
+ul.alerts li, ul.history li { padding: .4rem 0; border-bottom: 1px solid var(--line); font-size: .88rem; }
+input, select { font: inherit; padding: .3rem .5rem; }

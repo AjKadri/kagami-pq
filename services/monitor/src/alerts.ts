@@ -6,6 +6,8 @@ export interface Alert extends Finding {
   message: string;
   /** When the monitor raised it; null for history replayed at startup. */
   at: number | null;
+  /** R3 only: a card for the key has since been logged. */
+  resolved?: boolean;
   /** R1 only: block time of the change, and when the hold ends (Unix ms). */
   blockTime?: number;
   holdUntil?: number;
@@ -14,7 +16,7 @@ export interface Alert extends Finding {
 const short = (a: string) => `${a.slice(0, 10)}…${a.slice(-4)}`;
 
 export function describe(f: Finding): string {
-  if (f.rule === "R1") return `${short(f.address)} replaced its encryption key. New secrets are held back until the hold window ends.`;
+  if (f.rule === "R1") return `${short(f.address)} replaced its encryption key. Senders hold it back for a while; a team vault waits for an admin to approve it.`;
   if (f.rule === "R2") {
     return `${short(f.address)} registered a key first registered by ${short(f.firstHolder!)}. Secrets sealed to this address would be unreadable (hybrid mode) or delivered to the key's first owner (ML-KEM-only mode).`;
   }
@@ -35,6 +37,14 @@ export class AlertBook {
 
   async add(index: number, entry: LogEntry, live: boolean): Promise<Alert[]> {
     const raised: Alert[] = [];
+    if (entry.kind === "card") {
+      for (const a of this.alerts) {
+        if (a.rule === "R3" && a.address === entry.address && a.kemKeySha3 === entry.kemKeySha3 && !a.resolved) {
+          a.resolved = true;
+          if (live) for (const l of this.listeners) l(a);
+        }
+      }
+    }
     for (const f of this.state.apply(index, entry)) {
       // Unbound keys that predate this monitor are a status, not news.
       if (!live && f.rule === "R3") continue;

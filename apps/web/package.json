@@ -1,9 +1,10 @@
 {
   "name": "web",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A minimal Vite + React + TypeScript QoreChain dApp using @qorechain/sdk to read balances and tokenomics.",
+  "license": "Apache-2.0",
+  "description": "KagamiPQ demo: a team vault that seals with safeSeal, in the browser.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -11,7 +12,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@qorechain/sdk": "^0.14.0",
+    "@qorechain/qoreseal": "0.1.0",
+    "kagami-pq": "workspace:*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

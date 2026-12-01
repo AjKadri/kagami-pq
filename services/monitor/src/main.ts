@@ -3,9 +3,8 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { TESTNET_LOG_ID } from "kagami-pq";
+import { Follower, httpSource, LogInconsistent, TESTNET_LOG_ID } from "kagami-pq";
 import { AlertBook, type Alert } from "./alerts.js";
-import { Follower, httpSource, LogInconsistent } from "./follower.js";
 
 const LOG_URL = process.env.LOG_URL ?? "http://127.0.0.1:8787";
 const RPC = process.env.QORE_RPC_URL ?? "https://rpc-testnet.qore.host";
@@ -30,6 +29,7 @@ let problem: string | null = "starting";
 let inconsistent: string | null = null;
 
 book.subscribe((a) => {
+  if (a.resolved) return;
   console.log(`ALERT ${a.rule} ${a.address} height ${a.height} ${a.txHash}`);
   appendFileSync(join(dir, "alerts.jsonl"), JSON.stringify(a) + "\n");
 });

@@ -1,11 +1,12 @@
 /**
- * Follows the log as an outside party would: it acts only on entries that hash
+ * Follows the log as an outside party would (the monitor and safeSeal both do): it acts only on entries that hash
  * to a tree head signed by the pinned log key. Because it keeps every earlier
  * leaf, a head that rewrote history cannot match.
  */
-import {
-  entryLeafHash, logIdOf, rootHash, verifyTreeHead, type LogEntry, type SignedTreeHead,
-} from "kagami-pq";
+import { hexToBytes } from "@noble/hashes/utils.js";
+import { entryLeafHash, type LogEntry } from "./entry.js";
+import { rootHash } from "./merkle.js";
+import { logIdOf, verifyTreeHead, type SignedTreeHead } from "./sth.js";
 
 export interface LogSource {
   logKey(): Promise<Uint8Array>;
@@ -20,7 +21,7 @@ export function httpSource(base: string): LogSource {
     return res.json() as Promise<any>;
   };
   return {
-    logKey: async () => new Uint8Array(Buffer.from((await get("/v1/log-key")).publicKey, "hex")),
+    logKey: async () => hexToBytes((await get("/v1/log-key")).publicKey),
     treeHead: () => get("/v1/sth"),
     entries: async (from, limit) => (await get(`/v1/entries?from=${from}&limit=${limit}`)).entries,
   };
@@ -34,6 +35,9 @@ export class Follower {
   head?: SignedTreeHead;
 
   constructor(private readonly source: LogSource, private readonly logId: string) {}
+
+  /** Every verified entry so far, in log order. */
+  readonly entries: LogEntry[] = [];
 
   get size() {
     return this.leaves.length;
@@ -64,6 +68,7 @@ export class Follower {
     const unchanged = fresh.length === 0 && this.head?.treeSize === sth.treeSize && this.head.rootHash === sth.rootHash;
     if (!unchanged && rootHash(leaves) !== sth.rootHash) throw new LogInconsistent(`entries do not match the signed root at size ${sth.treeSize}`);
     this.leaves = leaves;
+    this.entries.push(...fresh.map((f) => f.entry));
     this.head = sth;
     return fresh;
   }

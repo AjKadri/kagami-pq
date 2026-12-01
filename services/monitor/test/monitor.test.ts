@@ -1,8 +1,7 @@
 import { mldsa87 } from "@qorechain/pqc";
-import { entryLeafHash, logIdOf, rootHash, signTreeHead, type KemEntry, type LogEntry } from "kagami-pq";
+import { entryLeafHash, Follower, logIdOf, rootHash, signTreeHead, type KemEntry, type LogEntry, type LogSource } from "kagami-pq";
 import { describe, expect, it } from "vitest";
 import { AlertBook } from "../src/alerts.js";
-import { Follower, type LogSource } from "../src/follower.js";
 
 const key = mldsa87.keygen(new Uint8Array(32).fill(5));
 const reg = (address: string, k: string, height: number): KemEntry => ({
@@ -65,6 +64,13 @@ describe("AlertBook", () => {
       await book.add(1, reg("cole", "k2", 2), false);
       expect((await book.status("cole")).holdUntil !== null).toBe(held);
     }
+  });
+  it("resolves an unbound alert once the card is logged", async () => {
+    const book = new AlertBook(300_000, async () => Date.now());
+    await book.add(0, reg("cole", "k1", 1), true);
+    expect(book.alerts[0]).toMatchObject({ rule: "R3" });
+    await book.add(1, { v: 1, kind: "card", address: "cole", kemKeySha3: "k1", receivedHeight: 1, card: {} as never }, true);
+    expect(book.alerts[0]!.resolved).toBe(true);
   });
   it("holds from now when the block time cannot be read", async () => {
     const book = new AlertBook(300_000, async () => Promise.reject(new Error("rpc down")));

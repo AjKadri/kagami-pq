@@ -1,0 +1,16 @@
+{
+  "name": "kagami-relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": { "start": "tsx src/main.ts", "reset": "tsx src/reset.ts", "test": "vitest run", "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": {
+    "@qorechain/qoreseal": "0.1.0",
+    "@qorechain/qoresign": "0.1.0",
+    "@qorechain/sdk": "0.14.0",
+    "kagami-pq": "workspace:*",
+    "tsx": "^4.19.0"
+  },
+  "devDependencies": { "@types/node": "^22.0.0", "typescript": "^5.6.3", "vitest": "^3.2.0" }
+}

@@ -4,17 +4,64 @@ A key transparency log for QoreChain's ML-KEM-1024 encryption keys: a swapped ke
 
 The main threat is a key swap after an account takeover: whoever holds the new key can read what is sealed to it.
 
-A secondary one is a copied key (one account registering another's public key). The copier cannot read anything; secrets sealed to that address become unreadable (QoreSeal hybrid mode) or are misdelivered to the key's real owner (ML-KEM-only mode). That the registry accepts a copied key was noted publicly by Ava before this project. We confirmed it on testnet; it is not our discovery.
+**KagamiPQ detects and blocks. It does not prevent the account takeover itself.**
 
-Status: the log and the monitor work against testnet. The safeSeal SDK and the web demo are not built yet. All personas, accounts and secrets are synthetic.
+A secondary one is a copied key (one account registering another's public key). The copier cannot read anything; secrets sealed to that address become unreadable (QoreSeal hybrid mode) or are misdelivered to the key's real owner (ML-KEM-only mode). That the registry accepts a copied key was noted publicly by [Ava](https://build.qorechain.io/p/ava) ([repository](https://github.com/ramakrishnanhulk20/ava)) before this project: "The chain accepts a copy of someone else's ML-KEM key, so the demo bot refuses a guest whose key a member already publishes." We confirmed it on testnet; it is not our discovery.
+
+Status: log, monitor, safeSeal SDK and the team-vault demo work locally against testnet. The demo is not hosted yet. All personas, accounts and secrets are synthetic.
 
 ## Layout
 
-- `apps/web` — Vite + React app
-- `packages/kagami-pq` — Merkle tree, proofs and signed tree head verification (browser-safe)
+- `apps/web` — the demo: Dana's team vault, with sealing and opening in the browser
+- `services/relay` — holds the demo accounts and sends the demo transactions (rate limited, kill switch)
+- `packages/kagami-pq` — `safeSeal`, log verification, the monitor rules (all browser-safe)
 - `services/log` — indexer, append-only log and HTTP API (its only write is a verified recipient card)
 - `services/monitor` — follows the verified log, raises alerts, SSE feed
 - `spikes` — M0 experiments and live acceptance checks against `qorechain-diana`
+
+## safeSeal
+
+QoreSeal's seal-to-addresses, with checks first:
+
+```ts
+import { LogView, restChain, safeSeal } from "kagami-pq";
+
+const { envelope, refused } = await safeSeal({
+  chainId: "qorechain-diana", purpose: "chat",
+  log: new LogView(LOG_URL), chain: restChain(REST_URL, RPC_URL),
+  recipients: [{ address }], plaintext,
+});
+```
+
+It verifies the whole log against a tree head signed by the pinned log key, compares the log's newest entry with the key on chain, and verifies the recipient card itself. It does not trust the monitor. It refuses when:
+
+| Code | Meaning | Can be overridden |
+|---|---|---|
+| `hold` | the key changed in the last 5 minutes (senders with no pinned key) | yes |
+| `key-not-approved` | the key differs from the one the sender approved; **never released by time** | yes |
+| `copied-key` | the key was first registered by another address | yes |
+| `unbound` | no valid signed card for the key | no |
+| `no-key`, `not-in-log`, `log-stale`, `log-unverified`, `chain-unavailable` | it could not be checked | no |
+
+By default one refusal throws and nothing is sealed (`onRefused: "skip"` seals to the rest). An override names the address, the code and a reason; it is returned in the result and logged to the console.
+
+**Account takeover.** Whoever controls an account can register a new key *and* sign a valid card for it, so the card cannot catch that. A sender with no history of the recipient only has the 5-minute hold and the alert. The team vault closes this: members are pinned to approved fingerprints, and a changed key stays blocked until the admin types the fingerprint the member reads out over another channel.
+
+## Try the demo locally
+
+```sh
+pnpm install
+pnpm --filter kagami-log start       # each of these four in its own terminal
+pnpm --filter kagami-monitor start
+pnpm --filter kagami-relay start     # needs the demo accounts in .secrets/ (not in the repo)
+pnpm --filter web dev                # http://localhost:5173
+```
+
+1. Seal both secrets. 2. Swap Cole's key. 3. Rotate `STRIPE_KEY`: Cole is skipped, Ade and Bea can open it, the thief cannot. 4. "Compare: without the log": plain QoreSeal hands the thief a readable secret. 5. Cole recovers, Dana approves the new fingerprint, rotate again.
+
+The demo personas' *encryption* keys come from public synthetic seeds (`packages/kagami-pq/src/demo.ts`) so the browser can show who can open what. Their account phrases stay on the server. The vault is stored in your browser; no secret value leaves it.
+
+Screenshots from the 2026-12-01 run: [swap flagged](docs/m3/1-swap-flagged.jpg), [rotation skips Cole and approval is refused](docs/m3/2-rotation-skips-and-approval-refused.jpg).
 
 ## Run the log
 
@@ -46,7 +93,7 @@ pnpm --filter kagami-monitor start   # needs the log running; serves http://127.
 
 ## Time to alert
 
-20 scripted attacks on testnet, 2026-12-01, log and monitor on one machine ([raw results with tx hashes](docs/m2-latency.json)). All 20 were flagged.
+20 scripted attacks on testnet, 2026-12-01, with the log, monitor and sender on one machine (to be re-measured from the hosted server) ([raw results with tx hashes](docs/m2-latency.json)). All 20 were flagged.
 
 | Attack | Runs | From submitting the tx (min / median / max) | From the block's timestamp |
 |---|---|---|---|
@@ -58,10 +105,12 @@ pnpm --filter kagami-monitor start   # needs the log running; serves http://127.
 - One log operator. Consistency proofs let anyone detect a rewrite between two heads they have seen; they do not stop an operator showing different people different logs.
 - History starts at whatever the public node still holds when the log first backfills.
 - A proof shows an entry is in the log, not that it is the newest one for an address. Clients must also compare with the key on chain.
-- This detects a swapped key; it does not prevent an account takeover. Someone who controls an account can also sign a valid recipient card for their new key, so a card does not stop that attack; the hold window and the alert are what give people time to react. Secrets sealed after the hold ends go to the new key.
+- This detects a swapped key; it does not prevent an account takeover. Someone who controls an account can also sign a valid recipient card for their new key, so a card does not stop that attack; the hold window and the alert are what give people time to react. Senders without a pinned key will seal to the new key once the hold ends.
 - "First registrant" is how R2 picks the key's owner. The chain does not prove who holds the private key.
 
 ## Credits
+
+- Copied-key behaviour: first noted publicly by [Ava](https://build.qorechain.io/p/ava) ([repository](https://github.com/ramakrishnanhulk20/ava)).
 
 - `apps/web` was scaffolded with QoreChain's [`create-qorechain-dapp`](https://github.com/qorechain/qorechain-sdk) (`fullstack-web` template).
 - `spikes/s5-window.ts` follows the EVM authorisation window flow in that package's `foundry` template (`scripts/window.ts`).
