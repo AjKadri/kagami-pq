@@ -13,6 +13,7 @@ Status: log, monitor, safeSeal SDK and the team-vault demo work locally against 
 ## Layout
 
 - `apps/web` — the demo: Dana's team vault, with sealing and opening in the browser
+- `services/gateway` — the one public server: built app, services, cached chain reads, `/health`
 - `services/relay` — holds the demo accounts and sends the demo transactions (rate limited, kill switch)
 - `packages/kagami-pq` — `safeSeal`, log verification, the monitor rules (all browser-safe)
 - `services/log` — indexer, append-only log and HTTP API (its only write is a verified recipient card)
@@ -62,6 +63,8 @@ pnpm --filter web dev                # http://localhost:5173
 The demo personas' *encryption* keys come from public synthetic seeds (`packages/kagami-pq/src/demo.ts`) so the browser can show who can open what. Their account phrases stay on the server. The vault is stored in your browser; no secret value leaves it.
 
 Screenshots from the 2026-12-01 run: [swap flagged](docs/m3/1-swap-flagged.jpg), [rotation skips Cole and approval is refused](docs/m3/2-rotation-skips-and-approval-refused.jpg).
+
+To serve it as one site: `pnpm --filter web build`, then `pnpm --filter kagami-gateway start` (port 8080) beside the three services. `/health` shows log lag, monitor state and demo account balances. The relay resets the demo after 15 idle minutes; `touch data/relay-disabled` switches it off. All visitors share one chain state.
 
 ## Run the log
 

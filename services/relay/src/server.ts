@@ -9,6 +9,10 @@ export interface RelayOptions {
   perClientPerHour: number;
   perDay: number;
   clientOf?: (req: IncomingMessage) => string;
+  /** QOR the demo accounts have left, for the health page. */
+  balances?: () => Promise<Record<string, number>>;
+  /** Put the demo back after this long with no action. 0 or absent: never. */
+  autoResetMs?: number;
 }
 
 type Outcome = { status: number; body: { ok: boolean; action: Action; steps?: Step[]; error?: string } };
@@ -34,8 +38,13 @@ export function createRelay(chain: DemoChain, options: RelayOptions) {
     // Accounts have one sequence number each: never two sends at once.
     const next = queue.then(async (): Promise<Outcome> => {
       pending = action;
+      lastAction = Date.now();
+      // Set before sending: a half-finished action still needs cleaning up.
+      if (action !== "reset") dirty = true;
       try {
-        return { status: 200, body: { ok: true, action, steps: await runAction(chain, action) } };
+        const steps = await runAction(chain, action);
+        if (action === "reset") dirty = false;
+        return { status: 200, body: { ok: true, action, steps } };
       } catch (err) {
         console.error(`relay ${action}:`, (err as Error).message);
         return { status: 502, body: { ok: false, action, error: (err as Error).message.slice(0, 400) } };
@@ -46,6 +55,23 @@ export function createRelay(chain: DemoChain, options: RelayOptions) {
     queue = next;
     return next;
   };
+
+  // A visitor's attack should not greet the next one hours later.
+  let dirty = false;
+  let lastAction = Date.now();
+  if (options.autoResetMs) {
+    const timer = setInterval(() => {
+      if (dirty && !pending && !options.disabled() && Date.now() - lastAction >= options.autoResetMs!) void run("reset");
+    }, Math.min(options.autoResetMs, 30_000));
+    timer.unref();
+  }
+
+  let cached: { at: number; value: Record<string, number> } | undefined;
+  async function funds() {
+    if (!options.balances) return undefined;
+    if (!cached || Date.now() - cached.at > 60_000) cached = { at: Date.now(), value: await options.balances() };
+    return cached.value;
+  }
 
   const send = (res: ServerResponse, status: number, body: unknown) => {
     res.writeHead(status, { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "no-store" });
@@ -58,7 +84,12 @@ export function createRelay(chain: DemoChain, options: RelayOptions) {
       res.writeHead(204, { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST" });
       return res.end();
     }
-    if (req.method === "GET" && path === "/v1/health") return send(res, 200, { ok: !options.disabled(), disabled: options.disabled(), pending });
+    if (req.method === "GET" && path === "/v1/health") {
+      const balancesQor = await funds().catch(() => undefined);
+      // One registration costs about 0.04 QOR.
+      const low = Object.entries(balancesQor ?? {}).filter(([, qor]) => qor < 0.2).map(([who]) => who);
+      return send(res, 200, { ok: !options.disabled() && !low.length, disabled: options.disabled(), pending, balancesQor, lowBalance: low });
+    }
 
     const action = /^\/v1\/demo\/([a-z]+)$/.exec(path)?.[1] as Action | undefined;
     if (req.method !== "POST" || !action || !ACTIONS.includes(action)) return send(res, 404, { error: "not found" });

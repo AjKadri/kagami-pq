@@ -52,7 +52,10 @@ export function createLogServer(store: LogStore, indexer: Indexer, publicKey: Ui
         return res.end();
       }
       if (req.method === "POST" && path === "/v1/cards") {
-        if (!allowCard(req.socket.remoteAddress ?? "?")) return send(res, 429, { error: "too many cards, try again in a minute" });
+        // The header is set by our gateway; trust it only from this machine.
+        const peer = req.socket.remoteAddress ?? "?";
+        const local = peer === "::1" || peer.startsWith("127.") || peer.startsWith("::ffff:127.");
+        if (!allowCard((local && String(req.headers["x-forwarded-for"] ?? "")) || peer)) return send(res, 429, { error: "too many cards, try again in a minute" });
         let card;
         try {
           card = JSON.parse(await readBody(req));

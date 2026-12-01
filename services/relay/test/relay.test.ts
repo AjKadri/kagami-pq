@@ -46,6 +46,15 @@ describe("relay", () => {
     expect(again.body.steps[0].tx).toBeUndefined();
     expect(sent).toHaveLength(1);
   });
+  it("resets by itself after an idle spell, once", async () => {
+    const { post, sent } = await relay({ autoResetMs: 60 });
+    await post("swap", "request-1");
+    await new Promise((r) => setTimeout(r, 500));
+    expect(sent.filter((w) => w === "cole").length).toBe(2);
+    const after = sent.length;
+    await new Promise((r) => setTimeout(r, 200));
+    expect(sent.length).toBe(after);
+  });
   it("rate limits and honours the kill switch", async () => {
     const limited = await relay({ perClientPerHour: 1 });
     expect((await limited.post("swap", "request-1")).status).toBe(200);
