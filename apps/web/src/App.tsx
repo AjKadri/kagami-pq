@@ -26,12 +26,51 @@ const ACTIONS = [
   { id: "unbound", title: "3. Unsigned key", note: "Cole's account registers a key with no signed card." },
 ] as const;
 
+/** Whose card an action changes, and the key the chain should show once it has happened. */
+const TARGET: Record<string, { id: PersonaId; key: string }> = {
+  swap: { id: "cole", key: demoFingerprint("cole", "attacker") },
+  copy: { id: "mallory", key: demoFingerprint("bea", "own-0") },
+  unbound: { id: "cole", key: demoFingerprint("cole", "attacker-unbound") },
+  recover: { id: "cole", key: demoFingerprint("cole", "own-1") },
+};
+/** Codes that mean "still catching up", not an answer. */
+const UNSETTLED = ["not-in-log", "log-stale", "log-unverified", "chain-unavailable"];
+
+/** What happened after a tap, shown under the button that was tapped. */
+interface Result { text: string; tone: "pending" | "bad" | "good"; tx?: string; unsent?: boolean }
+
+function Outcome({ result }: { result?: Result }) {
+  if (!result) return null;
+  return (
+    <p className={`outcome ${result.tone}`} role="status">
+      <strong>{result.text}</strong>{" "}
+      {result.tx && <a href={EXPLORER_TX(result.tx)} target="_blank" rel="noreferrer">(tx {result.tx.slice(0, 12)}…)</a>}
+      {result.unsent && <span>(already in place on chain, nothing sent)</span>}
+    </p>
+  );
+}
+
+/** Ask until the checks have seen the new key: the chain read and the log can lag the transaction by a moment. */
+async function verdictAfter(vault: Vault, action: string): Promise<Result> {
+  const { id, key } = TARGET[action]!;
+  for (let i = 0; i < 20; i++) {
+    const v = (await checkAddresses(vault, [id])).get(id)!;
+    if (v.keySha3 === key && (v.ok || !UNSETTLED.includes(v.code))) {
+      return v.ok
+        ? { tone: "good", text: `${nameOf(id)}: ok, the vault would seal to this key` }
+        : { tone: "bad", text: `${nameOf(id)}: blocked — ${(BADGE[v.code] ?? v.code).replace(": ", ", ")}` };
+    }
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  return { tone: "bad", text: `${nameOf(id)}: sent, but the checks have not caught up yet; see the member list` };
+}
+
 export function App() {
   const [vault, setVault] = useState<Vault>(loadVault);
   const [verdicts, setVerdicts] = useState<Map<PersonaId, Verdict>>(new Map());
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ text: string; tx?: string } | null>(null);
+  const [results, setResults] = useState<Record<string, Result>>({});
   const [error, setError] = useState<string | null>(null);
   const [approving, setApproving] = useState<PersonaId | null>(null);
   const [typed, setTyped] = useState("");
@@ -93,38 +132,42 @@ export function App() {
   const relay = (action: string) =>
     act(action, async () => {
       setComparison(null);
-      setNotice({ text: "Transaction sent, waiting for the block…" });
+      const show = (result: Result) => setResults((all) => ({ ...all, [action]: result }));
+      show({ tone: "pending", text: "Sending the transaction…" });
       const id = crypto.randomUUID();
       // Link the transaction as soon as the node has it, without waiting for the block.
+      let watching = true;
       const watch = setInterval(() => {
         void fetch(`/relay/v1/progress?id=${id}`)
           .then((r) => r.json())
           .then(({ sent }) => {
             const last = sent?.at(-1);
-            if (last && watching) setNotice({ text: "Transaction sent, waiting for the block:", tx: last.hash });
+            if (last && watching) show({ tone: "pending", text: "Sent, waiting for the block…", tx: last.hash });
           })
           .catch(() => {});
       }, 500);
-      let watching = true;
-      let res: Response;
-      let body: any;
       try {
-        res = await fetch(`/relay/v1/demo/${action}?id=${id}`, { method: "POST" });
-        body = await res.json().catch(() => ({ error: `the relay answered HTTP ${res.status}` }));
+        const res = await fetch(`/relay/v1/demo/${action}?id=${id}`, { method: "POST" });
+        const body = await res.json().catch(() => ({ error: `the relay answered HTTP ${res.status}` }));
+        watching = false;
+        if (!body.ok) throw new Error(body.error);
+        const tx: string | undefined = body.steps.filter((s: any) => s.tx).at(-1)?.tx.hash;
+        const wasRecovered = action === "recover" ? true : action === "reset" ? false : recovered;
+        setRecovered(wasRecovered);
+        localStorage.setItem("kagami-cole-recovered", wasRecovered ? "1" : "0");
+        if (action === "reset") {
+          update(newVault());
+          setResults({ reset: { tone: "good", text: "Clean keys restored and this browser's vault emptied", tx, unsent: !tx } });
+          return;
+        }
+        show({ tone: "pending", text: "In a block, checking…", tx });
+        show({ ...(await verdictAfter(vaultRef.current, action)), tx, unsent: !tx });
+      } catch (err) {
+        show({ tone: "bad", text: `Did not work: ${(err as Error).message}` });
       } finally {
         watching = false;
         clearInterval(watch);
       }
-      if (!body.ok) {
-        setNotice(null);
-        throw new Error(body.error);
-      }
-      const sent = body.steps.filter((s: any) => s.tx);
-      setNotice({ text: body.steps.map((s: any) => s.what).join(". "), tx: sent.at(-1)?.tx.hash });
-      const wasRecovered = action === "recover" ? true : action === "reset" ? false : recovered;
-      setRecovered(wasRecovered);
-      localStorage.setItem("kagami-cole-recovered", wasRecovered ? "1" : "0");
-      if (action === "reset") update(newVault());
     });
 
   const sealAll = (names: string[]) =>
@@ -148,11 +191,6 @@ export function App() {
       </header>
 
       {error && <p className="error" role="alert">{error}</p>}
-      {notice && (
-        <p className="notice" role="status">
-          {notice.text} {notice.tx && <a href={EXPLORER_TX(notice.tx)} target="_blank" rel="noreferrer">tx {notice.tx.slice(0, 12)}…</a>}
-        </p>
-      )}
 
       <div className="columns">
         <div>
@@ -251,19 +289,24 @@ export function App() {
             <h2>Attack it</h2>
             <p>Each button sends a real testnet transaction.</p>
             {ACTIONS.map((a) => (
-              <p key={a.id} className="action">
-                <button className="danger" onClick={() => relay(a.id)} disabled={!!busy}>{busy === a.id ? "Sending…" : a.title}</button>
-                <span>{a.note}</span>
-              </p>
+              <div key={a.id} data-action={a.id}>
+                <p className="action">
+                  <button className="danger" onClick={() => relay(a.id)} disabled={!!busy}>{busy === a.id ? "Sending…" : a.title}</button>
+                  <span>{a.note}</span>
+                </p>
+                <Outcome result={results[a.id]} />
+              </div>
             ))}
             <p className="action">
               <button onClick={() => relay("recover")} disabled={!!busy}>{busy === "recover" ? "Sending…" : "Cole recovers"}</button>
               <span>Cole takes the account back and registers a new key of their own.</span>
             </p>
+            <Outcome result={results.recover} />
             <p className="action">
               <button className="quiet" onClick={() => relay("reset")} disabled={!!busy}>{busy === "reset" ? "Resetting…" : "Reset demo"}</button>
               <span>Restore every clean key and empty this browser's vault.</span>
             </p>
+            <Outcome result={results.reset} />
             <p className="device">Cole's own device says their key fingerprint is <code>{fp(colesOwn)}</code></p>
             <p className="action">
               <button className="quiet" disabled={!!busy} onClick={() => act("compare", async () => {

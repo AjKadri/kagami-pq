@@ -15,7 +15,7 @@ td small, li small { display: block; opacity: .65; font-size: .78rem; }
 code { font-size: .82rem; overflow-wrap: anywhere; }
 .badge { display: inline-block; border: 1px solid var(--line); border-radius: 99px; padding: 0 .5rem; font-size: .8rem; }
 .ok, .good { color: var(--good); } .bad, .skipped, .error { color: var(--bad); }
-.error, .notice, .comparison { border: 1px solid currentColor; border-radius: 6px; padding: .5rem .75rem; }
+.error, .comparison { border: 1px solid currentColor; border-radius: 6px; padding: .5rem .75rem; }
 button { font: inherit; padding: .35rem .75rem; border-radius: 6px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
 button:disabled { opacity: .45; cursor: default; }
 button.danger { color: var(--bad); font-weight: 600; min-width: 12rem; }
@@ -26,6 +26,9 @@ button.quiet { opacity: .75; }
 .action { display: flex; gap: .6rem; align-items: center; }
 .action button { flex: 0 0 12rem; }
 .action span { font-size: .85rem; opacity: .75; }
+.outcome { margin: -.4rem 0 1rem; padding: .35rem .6rem; border-left: 3px solid currentColor; font-size: .9rem; }
+.outcome.bad { color: var(--bad); } .outcome.good { color: var(--good); }
+.outcome a, .outcome span { color: CanvasText; font-size: .82rem; }
 .device { border-top: 1px dashed var(--line); padding-top: .6rem; }
 .cipher { opacity: .55; margin-bottom: 0; }
 ul.alerts, ul.history { list-style: none; padding: 0; margin: 0; }
@@ -41,7 +44,8 @@ input, select { font: inherit; padding: .3rem .5rem; }
   .attack { order: -1; }
   .action { flex-direction: column; align-items: stretch; gap: .25rem; }
   .action button { flex: none; }
-  .notice, .error { position: sticky; top: 0; background: Canvas; z-index: 1; }
+  .outcome { margin-top: -.5rem; }
+  .error { position: sticky; top: 0; background: Canvas; z-index: 1; }
   table, tbody { display: block; }
   thead { display: none; }
   tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: .5rem; padding: .35rem 0; border-bottom: 1px solid var(--line); }
