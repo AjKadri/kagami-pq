@@ -145,8 +145,8 @@ export function Landing() {
           <h1>Catch a swapped encryption key <em>before</em> anything is sealed to it.</h1>
           <p className="sub">A public, signed record of every ML-KEM key change on QoreChain, and a sealing call that checks it first.</p>
           <div className="cta">
-            <a className="button primary" href="/demo">Try the live attack, no wallet</a>
-            <a className="button" href={REPO} target="_blank" rel="noreferrer">GitHub</a>
+            <a className="btn primary" href="/demo">Try the live attack, no wallet<span className="arrow" aria-hidden="true">→</span></a>
+            <a className="btn" href={REPO} target="_blank" rel="noreferrer">GitHub</a>
           </div>
         </div>
         <LiveRadar />
@@ -255,7 +255,7 @@ export function Landing() {
       <div className="band" data-reveal>
         <h2>Swap a key. Watch it get caught.</h2>
         <p>Real testnet transactions, no wallet, about a minute.</p>
-        <a className="button primary" href="/demo">Try the live attack</a>
+        <a className="btn primary" href="/demo">Try the live attack<span className="arrow" aria-hidden="true">→</span></a>
       </div>
 
       <footer>

@@ -6,10 +6,7 @@
 .landing h1 { font-size: clamp(2.5rem, 6vw, 5.25rem); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; margin: 0 0 1.5rem; }
 .sub { color: var(--muted); font-size: clamp(1.05rem, 1.5vw, 1.3rem); max-width: 34rem; margin: 0 0 2rem; }
 .cta { display: flex; flex-wrap: wrap; gap: .8rem; }
-.button { display: inline-block; padding: .85rem 1.5rem; border-radius: 12px; border: 1px solid var(--line); color: var(--text); font-weight: 600; text-decoration: none; transition: background .2s, transform .2s, box-shadow .2s; }
-.button:hover { background: rgba(53, 214, 207, .12); transform: translateY(-2px); }
-.button.primary { background: var(--accent); border-color: var(--accent); color: #03100f; }
-.button.primary:hover { background: #6ee7e1; box-shadow: 0 10px 40px rgba(53, 214, 207, .3); }
+.landing .btn { padding-inline: 1.6rem; }
 
 .live { margin: 0; min-width: 0; }
 .live .radar { max-width: min(100%, 76svh); }
@@ -107,7 +104,7 @@ footer small { margin-left: auto; }
   .landing { padding: 0 .9rem 2.5rem; }
   .landing h1 { font-size: 2.4rem; }
   .live .radar { max-width: 280px; }
-  .cta .button { width: 100%; text-align: center; }
+  .cta .btn { width: 100%; }
   .bento { grid-template-columns: minmax(0, 1fr); }
   .bento article { padding: 1.2rem; }
   .proof { gap: 1rem; }

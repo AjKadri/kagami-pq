@@ -23,9 +23,9 @@ const RULE: Record<string, string> = { R1: "key changed", R2: "copied key", R3: 
 interface Alert { id: string; rule: string; address: string; message: string; txHash: string; height: number; at: number | null; resolved?: boolean }
 
 const ACTIONS = [
-  { id: "swap", title: "1. Swap Cole's key", note: "A thief with Cole's account registers their own key and signs a card for it." },
-  { id: "copy", title: "2. Copy Bea's key", note: "Mallory registers Bea's public key as their own." },
-  { id: "unbound", title: "3. Unsigned key", note: "Cole's account registers a key with no signed card." },
+  { id: "swap", title: "Run attack 1: Swap Cole's key", note: "A thief with Cole's account registers their own key and signs a card for it." },
+  { id: "copy", title: "Run attack 2: Copy Bea's key", note: "Mallory registers Bea's public key as their own." },
+  { id: "unbound", title: "Run attack 3: Unsigned key", note: "Cole's account registers a key with no signed card." },
 ] as const;
 
 /**
@@ -236,24 +236,35 @@ export function App() {
           <h1>A swapped encryption key is caught <em>before</em> anything is sealed to it.</h1>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="attacks">
-            {ACTIONS.map((a) => (
-              <div key={a.id} data-action={a.id}>
-                <button className="danger" onClick={() => relay(a.id)} disabled={!!busy}>{busy === a.id ? "Sending…" : a.title}</button>
-                <small className="note">{a.note}</small>
-                <Outcome result={results[a.id]} />
-              </div>
-            ))}
+            {ACTIONS.map((a, i) => {
+              const result = results[a.id];
+              // "Sending" ends when the outcome is in, even while the member list is still refreshing.
+              const sending = busy === a.id && (!result || result.tone === "pending");
+              // Done only when the chain shows it: a failure leaves the button ready to try again.
+              const done = !sending && !!result && result.tone !== "pending" && (!!result.height || !!result.unsent);
+              return (
+                <div key={a.id} data-action={a.id}>
+                  <button className={`primary${done ? " done" : ""}`} onClick={() => relay(a.id)} disabled={!!busy} aria-busy={busy === a.id}>
+                    {sending ? <><span className="spinner" aria-hidden="true" />Sending…</>
+                      : done ? <>✓ Attack {i + 1} done · run again</>
+                      : <>{a.title}<span className="arrow" aria-hidden="true">→</span></>}
+                  </button>
+                  <small className="note">{a.note}</small>
+                  <Outcome result={result} />
+                </div>
+              );
+            })}
           </div>
           <p className="synthetic">Real testnet transactions; fictional people and fake secrets. KagamiPQ detects and blocks; it does not prevent an account takeover.</p>
           <div className="more">
-            <button onClick={() => relay("recover")} disabled={!!busy} title="Cole takes the account back and registers a new key of their own.">{busy === "recover" ? "Sending…" : "Cole recovers"}</button>
+            <button onClick={() => relay("recover")} disabled={!!busy} aria-busy={busy === "recover"} title="Cole takes the account back and registers a new key of their own.">{busy === "recover" ? <><span className="spinner" aria-hidden="true" />Sending…</> : "Cole recovers"}</button>
             <button disabled={!!busy} title="Seal a throwaway value to Cole with the standard call." onClick={() => act("compare", async () => {
               const r = await sealWithoutLog(vaultRef.current, "cole");
               setComparison(r.attackerReads
                 ? `Plain QoreSeal sealed ${r.value} to Cole's address and THE THIEF CAN READ IT.`
                 : `Plain QoreSeal sealed to Cole's address; ${r.ownerReads ? "only Cole can read it" : "neither Cole's usual keys nor the thief can read it"}.`);
             })}>Compare: without the log</button>
-            <button className="quiet" onClick={() => relay("reset")} disabled={!!busy} title="Restore every clean key and empty this browser's vault.">{busy === "reset" ? "Resetting…" : "Reset demo"}</button>
+            <button className="tertiary" onClick={() => relay("reset")} disabled={!!busy} aria-busy={busy === "reset"} title="Restore every clean key and empty this browser's vault.">{busy === "reset" ? <><span className="spinner" aria-hidden="true" />Resetting…</> : "Reset demo"}</button>
           </div>
           <Outcome result={results.recover} />
           <Outcome result={results.reset} />

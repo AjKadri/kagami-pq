@@ -20,7 +20,7 @@ For teams sharing secrets over QoreSeal, and any app that seals to QoreChain add
 
 ## Check it in two minutes
 
-1. **Attack it.** Open the [demo](https://kagami.ajkadri.dev/demo) and tap **1. Swap Cole's key**. A real testnet transaction is sent, and the result under the button says Cole is blocked, with a link to it. (All visitors share one chain state; if it says "already done earlier", tap **Reset demo** first.)
+1. **Attack it.** Open the [demo](https://kagami.ajkadri.dev/demo) and tap **Run attack 1: Swap Cole's key**. A real testnet transaction is sent, and the result under the button says Cole is blocked, with a link to it. (All visitors share one chain state; if it says "already done earlier", tap **Reset demo** first.)
 2. **See what was at stake.** Then tap **Compare: without the log**. Plain QoreSeal seals to Cole's address, and the thief can read it.
 3. **Check an attack on chain and in the log.** [This swap](https://explore.qore.network/tx/9546C112C5D0888DA6C09FA3B84BC5C5477C726B9547CAE9010B156C9F387138?network=testnet) (block 11081544) is entry 1439 in the log's [history for Cole](https://kagami.ajkadri.dev/log/v1/address/qor10r8dwnh9fa56qzke4qrltkcqse9amh6k50k35k).
 4. **Check the log cannot be quietly rewritten.** In the [demo](https://kagami.ajkadri.dev/demo), the **Anchored on chain** card checks that your browser's copy of the log, already verified against the signed root, gives the root anchored on chain ([one anchor transaction](https://explore.qore.network/tx/0x645412a4f742ec263ccf5477431644a049295f0c7011d65dabc6573e62c01853?network=testnet): 1458 entries, which includes the swap above).
