@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Verdict } from "kagami-pq";
 import { DEMO_PERSONAS, demoFingerprint, type PersonaId } from "kagami-pq/demo";
 import { Anchor } from "./Anchor.js";
+import { Radar, type Blip } from "./Radar.js";
 import { named, plainCode } from "./words.js";
 import {
   approveKey, checkAddresses, loadVault, logHead, MEMBERS, nameOf, newVault, openAs, removeMember, rotate,
@@ -210,57 +211,88 @@ export function App() {
   const typedMatches = !!approvalKey && typed.replace(/\s/g, "").length >= 8 && approvalKey.startsWith(typed.replace(/\s/g, "").toLowerCase());
   const head = logHead();
 
+  /** One look at someone's status, for their card and their dot on the radar. */
+  const look = (v: Verdict | undefined): { state: Blip["state"]; label: string } =>
+    !v ? { state: "wait", label: "checking" }
+      : v.ok ? { state: "ok", label: "ok" }
+      : { state: v.code === "hold" ? "hold" : "bad", label: plainCode(v.code) };
+  const blips: Blip[] = WATCHED.map((id) => {
+    const { state, label } = look(verdicts.get(id));
+    return { id, name: nameOf(id), state, detail: label };
+  });
+  const mallory = verdicts.get("mallory");
+
   return (
     <main>
-      <header>
-        <h1>KagamiPQ</h1>
-        <p>A transparency log for QoreChain encryption keys. A swapped key is caught before anything is sealed to it.</p>
-        <p className="synthetic">Synthetic demo: fictional people, fake secrets, QoreChain testnet. KagamiPQ detects and blocks; it does not prevent an account takeover.</p>
+      <header className="top">
+        <span className="brand"><b aria-hidden="true" />KagamiPQ</span>
+        <span className="pill">testnet demo</span>
+        <a href="https://github.com/AjKadri/kagami-pq" target="_blank" rel="noreferrer">GitHub</a>
       </header>
 
-      {error && <p className="error" role="alert">{error}</p>}
+      <section className="hero">
+        <Radar blips={blips} />
+        <div className="pitch">
+          <h1>A swapped encryption key is caught <em>before</em> anything is sealed to it.</h1>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="attacks">
+            {ACTIONS.map((a) => (
+              <div key={a.id} data-action={a.id}>
+                <button className="danger" onClick={() => relay(a.id)} disabled={!!busy}>{busy === a.id ? "Sending…" : a.title}</button>
+                <small className="note">{a.note}</small>
+                <Outcome result={results[a.id]} />
+              </div>
+            ))}
+          </div>
+          <p className="synthetic">Real testnet transactions; fictional people and fake secrets. KagamiPQ detects and blocks; it does not prevent an account takeover.</p>
+          <div className="more">
+            <button onClick={() => relay("recover")} disabled={!!busy} title="Cole takes the account back and registers a new key of their own.">{busy === "recover" ? "Sending…" : "Cole recovers"}</button>
+            <button disabled={!!busy} title="Seal a throwaway value to Cole with the standard call." onClick={() => act("compare", async () => {
+              const r = await sealWithoutLog(vaultRef.current, "cole");
+              setComparison(r.attackerReads
+                ? `Plain QoreSeal sealed ${r.value} to Cole's address and THE THIEF CAN READ IT.`
+                : `Plain QoreSeal sealed to Cole's address; ${r.ownerReads ? "only Cole can read it" : "neither Cole's usual keys nor the thief can read it"}.`);
+            })}>Compare: without the log</button>
+            <button className="quiet" onClick={() => relay("reset")} disabled={!!busy} title="Restore every clean key and empty this browser's vault.">{busy === "reset" ? "Resetting…" : "Reset demo"}</button>
+          </div>
+          <Outcome result={results.recover} />
+          <Outcome result={results.reset} />
+          {comparison && <p className="comparison">{comparison}</p>}
+        </div>
+      </section>
 
       <div className="columns">
         <div>
           <section>
             <h2>Dana's team vault</h2>
-            <table>
-              <thead><tr><th>Member</th><th>Approved key</th><th>Key on chain</th><th>Status</th><th /></tr></thead>
-              <tbody>
-                {vault.members.map((m) => {
-                  const v = verdicts.get(m.id);
-                  const onChain = (v as { keySha3?: string } | undefined)?.keySha3;
-                  const changed = onChain !== undefined && onChain !== m.approved;
-                  return (
-                    <tr key={m.id} data-member={m.id}>
-                      <td><strong>{nameOf(m.id)}</strong><small>{DEMO_PERSONAS[m.id].role}</small></td>
-                      <td><code>{fp(m.approved)}</code></td>
-                      <td><code className={changed ? "bad" : ""}>{onChain ? fp(onChain) : "…"}</code></td>
-                      <td>
-                        {!v ? <span className="badge">checking</span> : v.ok ? <span className="badge ok">ok</span>
-                          : <span className="badge bad" title={named(v.reason)}>blocked: {plainCode(v.code)}</span>}
-                      </td>
-                      <td className="buttons">
-                        {/* Only when approval is what is missing: it cannot fix an unsigned or copied key. */}
-                        {changed && v && !v.ok && v.code === "key-not-approved" && <button onClick={() => { setApproving(m.id); setTyped(""); }} disabled={!!busy}>Approve…</button>}
-                        {m.id !== "dana" && <button className="quiet" onClick={() => act("remove", async () => update(await removeMember(vaultRef.current, m.id)))} disabled={!!busy}>Remove</button>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {(() => {
-              const v = verdicts.get("mallory");
-              return (
-                <p className="row outsider" data-member="mallory">
-                  <span>Outside the team, could Dana seal to <strong>Mallory</strong>?</span>
-                  {!v ? <span className="badge">checking</span> : v.ok ? <span className="badge ok">yes</span>
-                    : <span className="badge bad">no: {plainCode(v.code)}</span>}
-                  {v && !v.ok && <small>{named(v.reason)}.</small>}
-                </p>
-              );
-            })()}
+            <div className="members">
+              {vault.members.map((m) => {
+                const v = verdicts.get(m.id);
+                const onChain = (v as { keySha3?: string } | undefined)?.keySha3;
+                const changed = onChain !== undefined && onChain !== m.approved;
+                const { state, label } = look(v);
+                return (
+                  <article key={m.id} className={`member ${state}`} data-member={m.id}>
+                    <p className="who"><strong>{nameOf(m.id)}</strong> <small>{DEMO_PERSONAS[m.id].role}</small></p>
+                    <span className={`badge ${state}`} title={v && !v.ok ? named(v.reason) : undefined}>{state === "bad" ? `blocked: ${label}` : label}</span>
+                    <dl>
+                      <dt>approved</dt><dd><code>{fp(m.approved)}</code></dd>
+                      <dt>on chain</dt><dd><code className={changed ? "bad" : ""}>{onChain ? fp(onChain) : "…"}</code></dd>
+                    </dl>
+                    <div className="buttons">
+                      {/* Only when approval is what is missing: it cannot fix an unsigned or copied key. */}
+                      {changed && v && !v.ok && v.code === "key-not-approved" && <button onClick={() => { setApproving(m.id); setTyped(""); }} disabled={!!busy}>Approve…</button>}
+                      {m.id !== "dana" && <button className="quiet" onClick={() => act("remove", async () => update(await removeMember(vaultRef.current, m.id)))} disabled={!!busy}>Remove</button>}
+                    </div>
+                  </article>
+                );
+              })}
+              <article className={`member outsider ${look(mallory).state}`} data-member="mallory">
+                <p className="who"><strong>Mallory</strong> <small>Outside the team. Could Dana seal to them?</small></p>
+                <span className={`badge ${look(mallory).state}`}>{mallory?.ok ? "yes" : mallory ? `no: ${look(mallory).label}` : "checking"}</span>
+                {mallory && !mallory.ok && <p className="why">{named(mallory.reason)}.</p>}
+              </article>
+            </div>
 
             {approving && (
               <div className="approve">
@@ -275,8 +307,11 @@ export function App() {
                 </div>
               </div>
             )}
+            <p className="device">Cole's own device says their key fingerprint is <code>{fp(colesOwn)}</code></p>
+          </section>
 
-            <h3>Secrets</h3>
+          <section>
+            <h2>Secrets</h2>
             {vault.secrets.length === 0 && <button onClick={() => sealAll(SECRETS)} disabled={!!busy}>Seal both secrets to the team</button>}
             {vault.secrets.map((s) => (
               <article key={s.name} data-secret={s.name}>
@@ -289,10 +324,8 @@ export function App() {
                 <p className="cipher"><code>{s.envelope?.slice(0, 80)}…</code></p>
               </article>
             ))}
-          </section>
 
-          <section>
-            <h2>Open as…</h2>
+            <h3>Open as…</h3>
             <p className="row">
               <select value={reader} onChange={(e) => setReader(e.target.value as PersonaId | "attacker")} aria-label="Open as">
                 {(["dana", "ade", "bea", "cole"] as const).map((id) => <option key={id} value={id}>{nameOf(id)}</option>)}
@@ -313,41 +346,6 @@ export function App() {
         </div>
 
         <div>
-          <section className="attack">
-            <h2>Attack it</h2>
-            <p>Each button sends a real testnet transaction.</p>
-            {ACTIONS.map((a) => (
-              <div key={a.id} data-action={a.id}>
-                <p className="action">
-                  <button className="danger" onClick={() => relay(a.id)} disabled={!!busy}>{busy === a.id ? "Sending…" : a.title}</button>
-                  <span>{a.note}</span>
-                </p>
-                <Outcome result={results[a.id]} />
-              </div>
-            ))}
-            <p className="action">
-              <button onClick={() => relay("recover")} disabled={!!busy}>{busy === "recover" ? "Sending…" : "Cole recovers"}</button>
-              <span>Cole takes the account back and registers a new key of their own.</span>
-            </p>
-            <Outcome result={results.recover} />
-            <p className="action">
-              <button className="quiet" onClick={() => relay("reset")} disabled={!!busy}>{busy === "reset" ? "Resetting…" : "Reset demo"}</button>
-              <span>Restore every clean key and empty this browser's vault.</span>
-            </p>
-            <Outcome result={results.reset} />
-            <p className="device">Cole's own device says their key fingerprint is <code>{fp(colesOwn)}</code></p>
-            <p className="action">
-              <button className="quiet" disabled={!!busy} onClick={() => act("compare", async () => {
-                const r = await sealWithoutLog(vaultRef.current, "cole");
-                setComparison(r.attackerReads
-                  ? `Plain QoreSeal sealed ${r.value} to Cole's address and THE THIEF CAN READ IT.`
-                  : `Plain QoreSeal sealed to Cole's address; ${r.ownerReads ? "only Cole can read it" : "neither Cole's usual keys nor the thief can read it"}.`);
-              })}>Compare: without the log</button>
-              <span>Seal a throwaway value to Cole with the standard call.</span>
-            </p>
-            {comparison && <p className="comparison">{comparison}</p>}
-          </section>
-
           <section>
             <h2>Alerts</h2>
             {alerts.every((a) => a.resolved) && <p>No open alerts about this team.</p>}

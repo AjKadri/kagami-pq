@@ -32,6 +32,7 @@ export function Anchor() {
   const latest = report?.latest;
   const mine = latest ? rootAt(latest.treeSize) : null;
   return (
+    <>
     <section className="anchor">
       <h2>Anchored on chain</h2>
       {!latest ? <p>{failed || report ? "The anchor could not be read from the chain just now." : "Reading the anchor…"}</p> : (
@@ -57,8 +58,12 @@ export function Anchor() {
         </>
       )}
       {report?.lastRun && !report.lastRun.ok && <p className="bad">The scheduled anchor run at {utc(report.lastRun.at)} failed; this is the last one that worked.</p>}
-      <p>Do not take this page's word for it. Verify it yourself (no wallet or keys; it reads the contract directly):</p>
+    </section>
+    <section className="verify">
+      <h2>Verify it yourself</h2>
+      <p>Do not take this page's word for it. This reads the contract directly, with no wallet or keys (Node 22+ and pnpm):</p>
       <pre><code>{VERIFY}</code></pre>
     </section>
+    </>
   );
 }
