@@ -1,0 +1,64 @@
+/* The landing page: the demo's palette with more room. Loaded only on "/". */
+.landing { max-width: 1040px; }
+.lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 2.5rem; align-items: center; padding: 3.5rem 0 3rem; }
+.lead .radar { order: 2; }
+.eyebrow { margin: 0 0 .6rem; color: var(--accent); font-size: .8rem; font-weight: 650; letter-spacing: .18em; text-transform: uppercase; }
+.landing h1 { font-size: clamp(1.9rem, 4.6vw, 3.1rem); margin-bottom: 1rem; }
+.sub { color: var(--muted); font-size: 1.08rem; max-width: 34rem; margin: 0 0 1.6rem; }
+.cta { display: flex; flex-wrap: wrap; gap: .7rem; }
+.button { display: inline-block; padding: .7rem 1.2rem; border-radius: 10px; border: 1px solid var(--line); color: var(--text); font-weight: 600; text-decoration: none; transition: background .15s, transform .15s; }
+.button:hover { background: rgba(53, 214, 207, .12); transform: translateY(-1px); }
+.button.primary { background: var(--accent); border-color: var(--accent); color: #03100f; }
+.button.primary:hover { background: #6ee7e1; }
+
+.block { padding: 3rem 0 0; }
+.block > h2 { color: var(--accent); }
+.big { font-size: clamp(1.25rem, 2.8vw, 1.8rem); line-height: 1.35; max-width: 46rem; margin: 0 0 1rem; text-wrap: balance; }
+.muted { color: var(--muted); max-width: 44rem; }
+
+.steps, .features, .proof { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
+.steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.steps li, .features article, .proof > div, .faq details {
+  border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(180deg, var(--card-2), var(--card)); padding: 1.2rem;
+}
+.steps b { color: var(--accent); font: 600 .85rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+.landing h3 { margin: .5rem 0 .4rem; }
+.steps p, .features p { margin: 0; color: var(--muted); font-size: .92rem; }
+
+.features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.features .wide { grid-column: 1 / -1; }
+.features svg { width: 120px; height: 64px; fill: rgba(53, 214, 207, .5); }
+.features svg .wire { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.features svg .hot { fill: var(--accent); }
+.features svg .alert { fill: var(--bad); }
+.features svg .halo { fill: none; stroke: var(--bad); stroke-width: 1.5; opacity: .55; }
+.features svg .alert-line { stroke: var(--bad); stroke-width: 3; stroke-linecap: round; }
+
+.proof { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.proof dt { font-size: 2.1rem; font-weight: 700; letter-spacing: -.02em; color: var(--text); font-variant-numeric: tabular-nums; }
+.proof dd { margin: .4rem 0 0; color: var(--muted); font-size: .86rem; }
+
+.faq details { margin-bottom: .6rem; padding: .85rem 1.1rem; }
+.faq summary { cursor: pointer; font-weight: 600; }
+.faq details p { color: var(--muted); margin: .6rem 0 0; }
+
+footer { display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; align-items: center; margin-top: 3.5rem; padding-top: 1.2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
+footer small { margin-left: auto; }
+
+@media (max-width: 860px) {
+  .lead { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; padding: 1.2rem 0 1rem; text-align: center; }
+  .lead .radar { order: 0; max-width: 280px; }
+  .sub { margin-left: auto; margin-right: auto; }
+  .cta { justify-content: center; }
+  .steps { grid-template-columns: minmax(0, 1fr); }
+  .proof { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .lead .radar { max-width: 220px; }
+  .landing h1 { font-size: 1.7rem; }
+  .cta .button { width: 100%; text-align: center; }
+  .block { padding-top: 2.2rem; }
+  .features { grid-template-columns: minmax(0, 1fr); }
+  .proof dt { font-size: 1.7rem; }
+  footer small { margin-left: 0; width: 100%; }
+}

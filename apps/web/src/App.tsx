@@ -225,7 +225,7 @@ export function App() {
   return (
     <main>
       <header className="top">
-        <span className="brand"><b aria-hidden="true" />KagamiPQ</span>
+        <a className="brand" href="/"><b aria-hidden="true" />KagamiPQ</a>
         <span className="pill">testnet demo</span>
         <a href="https://github.com/AjKadri/kagami-pq" target="_blank" rel="noreferrer">GitHub</a>
       </header>

@@ -24,6 +24,9 @@ export class LogStore {
   readonly entries: LogEntry[] = [];
   private readonly leaves: Uint8Array[] = [];
   private readonly ids = new Set<string>();
+  /** Counted as entries arrive, for the public figures on the site. */
+  keyRegistrations = 0;
+  readonly keyAddresses = new Set<string>();
   private signed?: SignedTreeHead;
   /** The first head stored for each tree size: the one an anchor commits to. */
   private readonly bySize = new Map<number, SignedTreeHead>();
@@ -62,6 +65,10 @@ export class LogStore {
     this.entries.push(entry);
     this.leaves.push(entryLeafHash(entry));
     this.ids.add(idOf(entry));
+    if (entry.kind === "kem-register") {
+      this.keyRegistrations++;
+      this.keyAddresses.add(entry.address);
+    }
   }
 
   has(entry: LogEntry) {

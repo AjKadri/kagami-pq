@@ -39,6 +39,14 @@ describe("LogStore", () => {
     expect(new LogStore(d, key).size).toBe(3);
   });
 
+  it("counts key registrations and the addresses behind them, across restarts", () => {
+    const d = dir();
+    const store = new LogStore(d, key);
+    store.append([entry(1), entry(2), entry(2), { ...entry(3), address: entry(1).address }], 3);
+    const again = new LogStore(d, key);
+    expect([again.keyRegistrations, again.keyAddresses.size]).toEqual([3, new Set([entry(1).address, entry(2).address]).size]);
+  });
+
   it("keeps the head it first stored for each size, across restarts and re-signing", () => {
     const d = dir();
     const store = new LogStore(d, key);

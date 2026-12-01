@@ -72,6 +72,7 @@ export function createLogServer(store: LogStore, indexer: Indexer, publicKey: Ui
         return send(res, 200, {
           ok: indexer.connected && indexer.lag <= 5, connected: indexer.connected, head: indexer.head,
           indexedHeight: indexer.indexedHeight, lag: indexer.lag, treeSize: store.size, lastError: indexer.lastError,
+          keyRegistrations: store.keyRegistrations, keyAddresses: store.keyAddresses.size,
         });
       }
       if (path === "/v1/sth") {

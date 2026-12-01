@@ -22,7 +22,8 @@ code { font-size: .8rem; overflow-wrap: anywhere; }
 /* A mirrored diamond: one half is the other's reflection. */
 .brand b { width: .8rem; height: .8rem; transform: rotate(45deg); border-radius: 2px; background: linear-gradient(135deg, var(--accent) 0 49%, transparent 49% 53%, rgba(53, 214, 207, .35) 53%); }
 .pill { font-size: .72rem; border: 1px solid var(--line); border-radius: 99px; padding: .1rem .6rem; color: var(--muted); }
-.top a { margin-left: auto; font-size: .88rem; }
+.top a:last-child { margin-left: auto; font-size: .88rem; }
+a.brand { color: var(--text); text-decoration: none; }
 
 section { background: linear-gradient(180deg, var(--card-2), var(--card)); border: 1px solid var(--line); border-radius: 16px; padding: 1.25rem; margin-top: 1rem; animation: rise .5s ease-out backwards; }
 /* Movement only, so a paused animation never leaves a card faded. */
