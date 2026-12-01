@@ -46,3 +46,8 @@
   .stepper span { font-size: .66rem; }
   .guided .step-title { font-size: 1.3rem; }
 }
+
+.check form { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }
+.check input { flex: 1 1 18rem; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; }
+.check h2 { margin-bottom: .5rem; }
+@media (max-width: 560px) { .check input, .check button { flex: 1 1 100%; } }

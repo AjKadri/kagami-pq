@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Verdict } from "kagami-pq";
 import { DEMO_PERSONAS, demoFingerprint, type PersonaId } from "kagami-pq/demo";
 import { Anchor } from "./Anchor.js";
+import { CheckAddress } from "./CheckAddress.js";
 import { COPY } from "./copy.js";
 import "./story.css";
 import { Radar, type Blip } from "./Radar.js";
@@ -354,6 +355,8 @@ export function App() {
           </article>
         </div>
       </section>
+
+      <CheckAddress />
 
       <details className="fold" open>
         <summary>Details: team vault, alerts, on-chain anchor and log</summary>

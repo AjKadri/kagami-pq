@@ -120,6 +120,11 @@ export async function sealTo(v: Vault, id: PersonaId): Promise<{ secret: Secret 
   }
 }
 
+/** What a sender with no pinned key would be told about any address. */
+export async function checkAsStranger(address: string): Promise<Verdict> {
+  return (await checkRecipients({ chainId: CHAIN_ID, log, chain }, [address]))[0]!;
+}
+
 const PERSONA_KEYS: DemoKeyLabel[] = ["own-0", "own-1"];
 
 /** Try to open an envelope the way that person's device would: with the keys they hold. */

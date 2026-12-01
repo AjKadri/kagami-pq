@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Verdict } from "kagami-pq";
 import { DEMO_PERSONAS, demoFingerprint, type PersonaId } from "kagami-pq/demo";
+import { CheckAddress } from "./CheckAddress.js";
 import { COPY } from "./copy.js";
 import { Radar, type Blip } from "./Radar.js";
 import { runR4 } from "./r4.js";
@@ -358,6 +359,8 @@ export function Story() {
           <p className="synthetic">{COPY.disclaimer}</p>
         </div>
       </section>
+
+      <CheckAddress />
     </main>
   );
 }
