@@ -6,6 +6,7 @@
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
+import { anchorHealth, anchorReport, type AnchorOptions } from "./anchor.js";
 
 export interface GatewayOptions {
   webRoot: string;
@@ -15,6 +16,7 @@ export interface GatewayOptions {
   monitor: string;
   relay: string;
   now?: () => number;
+  anchor?: AnchorOptions;
 }
 
 const ADDRESS = "qor1[0-9a-z]{38,90}";
@@ -80,8 +82,13 @@ export function createGateway(options: GatewayOptions) {
       }
     };
     const [log, monitor, relay] = await Promise.all([read(`${options.log}/v1/health`), read(`${options.monitor}/v1/health`), read(`${options.relay}/v1/health`)]);
-    return { ok: !!(log.ok && monitor.ok && relay.ok), checkedAt: new Date(now()).toISOString(), log, monitor, relay };
+    // Shown, but not part of `ok`: a missed anchor does not stop the demo working.
+    const anchor = options.anchor ? await anchorHealth(options.anchor.dir) : undefined;
+    return { ok: !!(log.ok && monitor.ok && relay.ok), checkedAt: new Date(now()).toISOString(), anchor, log, monitor, relay };
   }
+
+  // Several chain reads per answer, so every visitor in a half minute shares one.
+  let anchored: { until: number; value: ReturnType<typeof anchorReport> } | undefined;
 
   return createServer(async (req, res) => {
     try {
@@ -91,8 +98,14 @@ export function createGateway(options: GatewayOptions) {
         const status = report.ok ? 200 : 503;
         if (url === "/health.json") return json(res, status, report);
         res.writeHead(status, { "content-type": TYPES[".html"]!, "cache-control": "no-store" });
+        const anchorLine = report.anchor ? `<p>${report.anchor.summary.replace(/</g, "&lt;")}</p>` : "";
         const escaped = JSON.stringify(report, null, 2).replace(/</g, "&lt;");
-        return res.end(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="15"><title>KagamiPQ health</title><h1>${report.ok ? "OK" : "PROBLEM"}</h1><pre>${escaped}</pre>`);
+        return res.end(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="15"><title>KagamiPQ health</title><h1>${report.ok ? "OK" : "PROBLEM"}</h1>${anchorLine}<pre>${escaped}</pre>`);
+      }
+
+      if (url === "/anchor.json" && options.anchor) {
+        if (!anchored || anchored.until <= now()) anchored = { until: now() + 30_000, value: anchorReport(options.anchor) };
+        return json(res, 200, await anchored.value);
       }
 
       for (const prefix of ["/lcd", "/rpc"] as const) {

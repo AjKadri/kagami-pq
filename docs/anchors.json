@@ -28,6 +28,16 @@
       "block": 11081715,
       "receiptStatus": "success",
       "windowTx": "509B84896C9365396E836C6BEBF2DABDC61A1C2745611919C72FF4612F0F77D4"
+    },
+    {
+      "treeSize": 1458,
+      "rootHash": "ecbaa9df8f074b17853a1e97ca7b2fb53521f7588caf2ce0c9f53a744bace6ed",
+      "sthSigHash": "fcec72f19b119e6be4281ba6733df321372be96e1e8e20a193aa1fc26798a77c",
+      "at": "2026-12-01T10:38:49.779Z",
+      "tx": "0x645412a4f742ec263ccf5477431644a049295f0c7011d65dabc6573e62c01853",
+      "block": 11082847,
+      "receiptStatus": "success",
+      "windowTx": "4B2F94ED5D388D245249E2280E5C657A5F0CCFF46EE60C66E1C509C9B0E6C1D1"
     }
   ]
 }

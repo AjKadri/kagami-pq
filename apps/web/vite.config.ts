@@ -9,6 +9,7 @@ const ROUTES = {
   "/log": ["LOG_PROXY_TARGET", "http://127.0.0.1:8787"],
   "/monitor": ["MONITOR_PROXY_TARGET", "http://127.0.0.1:8788"],
   "/relay": ["RELAY_PROXY_TARGET", "http://127.0.0.1:8789"],
+  "/anchor.json": ["ANCHOR_PROXY_TARGET", "http://127.0.0.1:8080/anchor.json"],
 } as const;
 
 export default defineConfig(({ mode }) => {

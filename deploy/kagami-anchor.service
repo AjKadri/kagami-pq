@@ -1,0 +1,27 @@
+[Unit]
+Description=KagamiPQ: anchor the log's tree head on chain (one attempt, no retries)
+After=network-online.target kagami-pq.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Its own user: the web process never sees the operator's phrase.
+User=kagami-anchor
+StateDirectory=kagami-anchor
+# World readable: it holds only public results, which the web process shows.
+StateDirectoryMode=0755
+LoadCredential=accounts.json:/etc/kagami-pq/operator.json
+Environment=ACCOUNTS_PATH=%d/accounts.json
+Environment=ANCHOR_RECORD=%S/kagami-anchor/anchors.json
+Environment=ANCHOR_STATUS=%S/kagami-anchor/status.json
+Environment=LOG_URL=http://127.0.0.1:8790/log
+ExecStart=/usr/bin/node --max-old-space-size=200 /opt/kagami-pq/anchor.mjs
+TimeoutStartSec=300
+MemoryMax=300M
+CPUWeight=50
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

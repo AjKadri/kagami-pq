@@ -63,3 +63,5 @@ input, select { font: inherit; padding: .3rem .5rem; }
 }
 .outsider small { flex-basis: 100%; overflow-wrap: anywhere; }
 .alerts li, .skipped, .history li { overflow-wrap: anywhere; }
+pre { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; padding: .5rem .6rem; margin-bottom: 0; }
+pre code { white-space: pre; overflow-wrap: normal; font-size: .76rem; }

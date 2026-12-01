@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Verdict } from "kagami-pq";
 import { DEMO_PERSONAS, demoFingerprint, type PersonaId } from "kagami-pq/demo";
+import { Anchor } from "./Anchor.js";
 import { named, plainCode } from "./words.js";
 import {
   approveKey, checkAddresses, loadVault, logHead, MEMBERS, nameOf, newVault, openAs, removeMember, rotate,
@@ -359,6 +360,8 @@ export function App() {
               ))}
             </ul>
           </section>
+
+          <Anchor />
 
           <section>
             <h2>The log</h2>

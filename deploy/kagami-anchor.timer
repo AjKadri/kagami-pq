@@ -1,0 +1,12 @@
+[Unit]
+Description=KagamiPQ: daily anchor
+
+[Timer]
+OnCalendar=*-*-* 06:00:00 UTC
+# Once more right after the submission freeze.
+OnCalendar=2026-12-02 18:05:00 UTC
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

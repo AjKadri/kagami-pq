@@ -6,7 +6,7 @@
 import { envelopeFromText, envelopeToText, open } from "@qorechain/qoreseal";
 import { sealToAddresses } from "@qorechain/qoreseal/network";
 import {
-  checkRecipients, keyFingerprint, LogView, restChain, safeSeal, type CheckContext, type Refusal, type Verdict,
+  checkRecipients, entryLeafHash, keyFingerprint, LogView, restChain, rootHash, safeSeal, type CheckContext, type Refusal, type Verdict,
 } from "kagami-pq";
 import { DEMO_PERSONAS, demoFingerprint, demoSealKeys, type DemoKeyLabel, type PersonaId } from "kagami-pq/demo";
 
@@ -67,6 +67,10 @@ export async function checkAddresses(v: Vault, ids: PersonaId[]): Promise<Map<Pe
 }
 
 export const logHead = () => log.head;
+
+/** Recompute an anchored root from the entries this browser has verified. Null while it has too few. */
+export const rootAt = (size: number): string | null =>
+  log.entries.length < size ? null : rootHash(log.entries.map(entryLeafHash), size);
 
 const skippedOf = (refused: Refusal[]) => refused.map((r) => ({ id: idOf(r.address), code: r.code, reason: r.reason }));
 
