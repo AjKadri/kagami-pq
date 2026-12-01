@@ -4,6 +4,7 @@ import { DEMO_PERSONAS, demoFingerprint, type PersonaId } from "kagami-pq/demo";
 import { Anchor } from "./Anchor.js";
 import { CheckAddress } from "./CheckAddress.js";
 import { COPY } from "./copy.js";
+import { openFeed } from "./feed.js";
 import "./story.css";
 import { Radar, type Blip } from "./Radar.js";
 import { named, plainCode } from "./words.js";
@@ -149,16 +150,14 @@ export function App() {
       .then((r) => r.json())
       .then((body) => setAlerts((live) => [...live, ...(body.alerts as Alert[]).filter((a) => mine(a) && !a.resolved).slice(0, 8)].slice(0, 12)))
       .catch(() => setError("the monitor is not reachable"));
-    const feed = new EventSource("/monitor/v1/feed");
-    feed.addEventListener("alert", (event) => {
-      const alert = JSON.parse((event as MessageEvent).data) as Alert;
+    const closeFeed = openFeed((alert: Alert) => {
       if (!mine(alert)) return;
       setAlerts((list) => [alert, ...list.filter((a) => a.id !== alert.id)].slice(0, 12));
       void refresh();
     });
     return () => {
       clearInterval(timer);
-      feed.close();
+      closeFeed();
     };
   }, [refresh]);
 

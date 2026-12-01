@@ -7,6 +7,7 @@ import type { Verdict } from "kagami-pq";
 import { DEMO_PERSONAS, demoFingerprint, type PersonaId } from "kagami-pq/demo";
 import { CheckAddress } from "./CheckAddress.js";
 import { COPY } from "./copy.js";
+import { openFeed } from "./feed.js";
 import { Radar, type Blip } from "./Radar.js";
 import { runR4 } from "./r4.js";
 import { sendDemo } from "./relay-client.js";
@@ -32,7 +33,7 @@ const getJson = async (url: string) => {
   return res.json();
 };
 
-interface Alert { rule: string; address: string; message: string; txHash: string; height: number; at: number | null; blockTime?: number }
+interface Alert { id: string; rule: string; address: string; message: string; txHash: string; height: number; at: number | null; blockTime?: number }
 interface Outcome { tone: "good" | "bad"; headline: string; body?: ReactNode; detail?: ReactNode }
 
 const Tx = ({ hash }: { hash: string }) => <a href={txUrl(hash)} target="_blank" rel="noreferrer">tx {hash.slice(0, 12)}…</a>;
@@ -80,7 +81,7 @@ export function Story() {
   const reveal = (el: () => HTMLElement | null, block: ScrollLogicalPosition) =>
     requestAnimationFrame(() => el()?.scrollIntoView({ block, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
   /** Alerts as the monitor streams them, stamped on arrival. */
-  const arrived = useRef<{ alert: Alert; at: number }[]>([]);
+  const arrived = useRef<{ alert: Alert; at: number; missed: boolean }[]>([]);
 
   const refresh = useCallback(async () => {
     try {
@@ -92,9 +93,7 @@ export function Story() {
 
   useEffect(() => {
     void refresh();
-    const feed = new EventSource("/monitor/v1/feed");
-    feed.addEventListener("alert", (e) => arrived.current.push({ alert: JSON.parse((e as MessageEvent).data), at: performance.now() }));
-    return () => feed.close();
+    return openFeed<Alert>((alert, { missed }) => arrived.current.push({ alert, at: performance.now(), missed }));
   }, [refresh]);
 
   /** The monitor's alert for one transaction: from the stream, or from its history if it was missed. */
@@ -115,6 +114,7 @@ export function Story() {
    */
   async function attack(action: "swapbea" | "copycole", who: PersonaId, rule: "R1" | "R2", words: typeof COPY.swap | typeof COPY.copy) {
     const tapped = performance.now();
+    const tappedAt = Date.now();
     let gotHash: (hash: string) => void = () => {};
     const hash = new Promise<string>((resolve) => (gotHash = resolve));
     const sending = sendDemo(action, (h) => {
@@ -128,7 +128,14 @@ export function Story() {
     // Keep listening for a late failure without leaving it unhandled.
     sending.catch((err) => setError((err as Error).message));
     const alert = live?.alert ?? (await lastAlert(who, rule));
-    const seconds = live ? ((live.at - tapped) / 1000).toFixed(1) : null;
+    // Streamed alerts are timed on arrival. One fetched after the page was hidden is timed by when the
+    // monitor raised it, counted from the tap; an alert from before the tap does not count.
+    const raised = alert?.at ?? null;
+    const seconds = live && !live.missed
+      ? ((live.at - tapped) / 1000).toFixed(1)
+      : raised !== null && raised >= tappedAt - 2000
+        ? (Math.max(0, raised - tappedAt) / 1000).toFixed(1)
+        : null;
     return { sent: !!txHash, alert, seconds };
   }
 
