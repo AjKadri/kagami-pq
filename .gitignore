@@ -1,0 +1,25 @@
+# dependencies and builds
+node_modules/
+dist/
+*.tsbuildinfo
+out/
+cache/
+
+# secrets: env files, mnemonics, keys
+.env
+.env.*
+!.env.example
+.secrets/
+*mnemonic*
+*.key
+*.pem
+
+# working notes, never committed
+SPIKE.md
+HANDOFF.md
+BUGS.md
+
+# local data
+*.log
+.DS_Store
+.claude/
