@@ -1,26 +1,45 @@
 # KagamiPQ
 
-A key transparency log for QoreChain's ML-KEM-1024 encryption keys: a swapped key is caught before anything is sealed to it.
+A key transparency log for QoreChain's ML-KEM-1024 encryption keys: **a swapped key is caught before anything is sealed to it.**
 
-The main threat is a key swap after an account takeover: whoever holds the new key can read what is sealed to it.
+If someone takes over an account and registers their own encryption key, whatever is sealed to that address next is theirs to read. KagamiPQ records every key change in a signed, append-only log, anchors that log on chain, and gives senders a `safeSeal` that refuses a changed key. **It detects and blocks. It does not prevent the account takeover.**
 
-**KagamiPQ detects and blocks. It does not prevent the account takeover itself.**
+For teams sharing secrets over QoreSeal, and any app that seals to QoreChain addresses.
 
-A secondary one is a copied key (one account registering another's public key). The copier cannot read anything; secrets sealed to that address become unreadable (QoreSeal hybrid mode) or are misdelivered to the key's real owner (ML-KEM-only mode). That the registry accepts a copied key was noted publicly by [Ava](https://build.qorechain.io/p/ava) ([repository](https://github.com/ramakrishnanhulk20/ava)) before this project: "The chain accepts a copy of someone else's ML-KEM key, so the demo bot refuses a guest whose key a member already publishes." We confirmed it on testnet; it is not our discovery.
+**Live demo: https://kagami.ajkadri.dev** · no wallet · synthetic people and secrets · QoreChain testnet
+**Video:** (link coming)
 
-**Live demo: https://kagami.ajkadri.dev** (no wallet needed; every attack button sends a real testnet transaction, and all visitors share one chain state). All personas, accounts and secrets are synthetic.
+## Category requirements (Encrypted Apps)
 
-## Layout
+| Requirement | How it is met | Evidence |
+|---|---|---|
+| ML-KEM-1024 encryption | QoreSeal (ML-KEM-1024 + X25519), reached through `safeSeal` | [`safeSeal`](packages/kagami-pq/src/safe-seal.ts#L241), where it [calls QoreSeal's `seal`](packages/kagami-pq/src/safe-seal.ts#L271) |
+| Registered recipient keys | The demo personas register with `MsgRegisterKEMKey` | [A registration tx](https://explore.qore.network/tx/775BC106E631212EF77D9F8D58DDC87F8BFB0379314592A92454BB7F1C1F84F3?network=testnet); the [log's indexer](services/log/src/indexer.ts) records every registration from where its history starts |
+| ML-DSA key binding | Signed recipient cards, verified against the keys on chain; tree heads signed with ML-DSA-87 | Card checks [in the log](services/log/src/cards.ts#L9) and [again by the sender](packages/kagami-pq/src/safe-seal.ts#L181); [tree head signing](packages/kagami-pq/src/sth.ts#L29); the [live signed head](https://kagami.ajkadri.dev/log/v1/sth) |
+| Client-side encryption and decryption | Sealing and opening happen in the browser; no secret value leaves it | [Sealing](apps/web/src/vault.ts#L77) and [opening](apps/web/src/vault.ts#L115) in the vault |
 
-- `apps/web` — the demo: Dana's team vault, with sealing and opening in the browser
-- `services/gateway` — the one public server: built app, services, cached chain reads, `/health`
-- `services/relay` — holds the demo accounts and sends the demo transactions (rate limited, kill switch)
-- `packages/kagami-pq` — `safeSeal`, log verification, the monitor rules (all browser-safe)
-- `services/log` — indexer, append-only log and HTTP API (its only write is a verified recipient card)
-- `services/monitor` — follows the verified log, raises alerts, SSE feed
-- `contracts` — `KeyLogAnchor` and its Foundry tests
-- `services/anchor` — anchors tree heads, and the R4 check anyone can run
-- `spikes` — M0 experiments and live acceptance checks against `qorechain-diana`
+## Check it in two minutes
+
+1. **Attack it.** Open the [demo](https://kagami.ajkadri.dev) and tap **1. Swap Cole's key**. A real testnet transaction is sent, and the result under the button says Cole is blocked, with a link to it. (All visitors share one chain state; if it says "already done earlier", tap **Reset demo** first.)
+2. **See what was at stake.** Then tap **Compare: without the log**. Plain QoreSeal seals to Cole's address, and the thief can read it.
+3. **Check an attack on chain and in the log.** [This swap](https://explore.qore.network/tx/9546C112C5D0888DA6C09FA3B84BC5C5477C726B9547CAE9010B156C9F387138?network=testnet) (block 11081544) is entry 1439 in the log's [history for Cole](https://kagami.ajkadri.dev/log/v1/address/qor10r8dwnh9fa56qzke4qrltkcqse9amh6k50k35k).
+4. **Check the log cannot be quietly rewritten.** In the [demo](https://kagami.ajkadri.dev), the **Anchored on chain** card checks that your browser's copy of the log, already verified against the signed root, gives the root anchored on chain ([one anchor transaction](https://explore.qore.network/tx/0x645412a4f742ec263ccf5477431644a049295f0c7011d65dabc6573e62c01853?network=testnet): 1458 entries, which includes the swap above).
+
+   To check without relying on our server for the anchor, run the R4 check, which reads the contract itself. You need Node 22 or newer and pnpm:
+
+   ```sh
+   git clone https://github.com/AjKadri/kagami-pq && cd kagami-pq && pnpm install
+   pnpm --filter kagami-anchor check
+   ```
+
+   It should end with `R4 PASS`.
+5. **Check the speed claim.** A swap or copy is flagged within 4 seconds of submission: 20 of 20 runs, slowest 2.5 s ([every run, with tx hashes](docs/m4-latency.json)).
+
+## The two attacks
+
+**Key swap (the main one).** Whoever holds the new key can read what is sealed to it.
+
+**Copied key (secondary).** One account registers another's public key. The copier cannot read anything; secrets sealed to that address become unreadable (QoreSeal hybrid mode) or are misdelivered to the key's real owner (ML-KEM-only mode). That the registry accepts a copied key was noted publicly by [Ava](https://build.qorechain.io/p/ava) ([repository](https://github.com/ramakrishnanhulk20/ava)) before this project: "The chain accepts a copy of someone else's ML-KEM key, so the demo bot refuses a guest whose key a member already publishes." We confirmed it on testnet; it is not our discovery.
 
 ## safeSeal
 
@@ -49,6 +68,18 @@ It verifies the whole log against a tree head signed by the pinned log key, comp
 By default one refusal throws and nothing is sealed (`onRefused: "skip"` seals to the rest). An override names the address, the code and a reason; it is returned in the result and logged to the console.
 
 **Account takeover.** Whoever controls an account can register a new key *and* sign a valid card for it, so the card cannot catch that. A sender with no history of the recipient only has the 5-minute hold and the alert. The team vault closes this: members are pinned to approved fingerprints, and a changed key stays blocked until the admin types the fingerprint the member reads out over another channel.
+
+## Layout
+
+- `apps/web` — the demo: Dana's team vault, with sealing and opening in the browser
+- `services/gateway` — the one public server: built app, services, cached chain reads, `/health`
+- `services/relay` — holds the demo accounts and sends the demo transactions (rate limited, kill switch)
+- `packages/kagami-pq` — `safeSeal`, log verification, the monitor rules (all browser-safe)
+- `services/log` — indexer, append-only log and HTTP API (its only write is a verified recipient card)
+- `services/monitor` — follows the verified log, raises alerts, SSE feed
+- `contracts` — `KeyLogAnchor` and its Foundry tests
+- `services/anchor` — anchors tree heads, and the R4 check anyone can run
+- `spikes` — M0 experiments and live acceptance checks against `qorechain-diana`
 
 ## Try the demo locally
 
@@ -128,36 +159,52 @@ The check takes the anchors from the chain and the entries from the log, then co
 |---|---|---|---|---|
 | 1450 | `909f5a9dc2ec4155…` | 11081692 | [`0xf2aee50cc7…`](https://explore.qore.network/tx/0xf2aee50cc74a12bd2e6d718f0bc9eb55f8708f12834bc065c406910c096e0f4f?network=testnet) | success |
 | 1454 | `be31d2a0204400a0…` | 11081715 | [`0x51774589e2…`](https://explore.qore.network/tx/0x51774589e2fe7561a749f123a2c8c0d76f6e05c4b00d2ae4c7b9a346a856b1d7?network=testnet) | success |
+| 1458 | `ecbaa9df8f074b17…` | 11082847 | [`0x645412a4f7…`](https://explore.qore.network/tx/0x645412a4f742ec263ccf5477431644a049295f0c7011d65dabc6573e62c01853?network=testnet) | success |
 
-The receipt column comes from the EVM receipt, which is what to trust: the explorer may show a reverted EVM call as successful. The full record is in [docs/anchors.json](docs/anchors.json).
+A scheduled job anchors once a day (and once after the 2026-12-02 18:00 UTC freeze). The site shows the latest anchor, and `/health` says if the last run failed. The table lists the first three; the contract holds all of them.
+
+The receipt column comes from the EVM receipt, which is what to trust: the explorer may show a reverted EVM call as successful.
 
 Each anchor is sent through an EVM authorisation window opened with a post-quantum (ML-DSA-87) signature, for one transaction, with the anchor contract as the only allowed target. The contract's deployment used an unscoped one-transaction window, because creating a contract has no target.
-
-What this does not do:
-
-- The EVM transaction itself is signed with classical ECDSA; the window bounds what that key can do, it does not make the transaction quantum-safe.
-- The contract does not verify signatures or Merkle consistency. The check above does, off chain.
-- Entries newer than the last anchor are covered only by the operator's signature. Anchoring is run by the operator by hand, not on a schedule.
 
 ```sh
 forge test --root contracts     # 11 tests, no libraries needed
 ```
 
-## Limits
+## Limitations
 
-- One log operator. Consistency proofs let anyone detect a rewrite between two heads they have seen; they do not stop an operator showing different people different logs. The on-chain anchors give everyone the same heads to compare with, for the entries anchored so far.
-- History starts at whatever the public node still holds when the log first backfills.
-- A proof shows an entry is in the log, not that it is the newest one for an address. Clients must also compare with the key on chain.
-- This detects a swapped key; it does not prevent an account takeover. Someone who controls an account can also sign a valid recipient card for their new key, so a card does not stop that attack; the hold window and the alert are what give people time to react. Senders without a pinned key will seal to the new key once the hold ends.
-- "First registrant" is how R2 picks the key's owner. The chain does not prove who holds the private key.
+**What it cannot do**
+
+- It detects a swapped key; it does not prevent an account takeover.
+- It cannot protect anything sealed before the swap, or take back what a removed member has already read.
+- Someone who controls an account can also sign a valid recipient card for their new key, so a card does not stop that attack. A sender with no pinned key has only the 5-minute hold and the alert, and will seal to the new key once the hold ends.
+- "First registrant" is how a copied key's owner is picked. The chain does not prove who holds a private key.
+
+**Trust in the log**
+
+- There is one log operator. Consistency proofs and the on-chain anchors let anyone detect a rewrite of anchored history; they do not stop an operator showing different people different logs for entries not yet anchored.
+- Anchoring is daily, so newer entries are covered only by the log's signature until the next one.
+- The anchor contract only enforces who writes and that the tree grows. Signatures and consistency are checked off chain, by R4.
+- The anchor transaction is signed with classical ECDSA inside a window opened with a post-quantum signature: bounded, not quantum-safe.
+- History starts at whatever the public node still held when the log first backfilled.
+- A proof shows an entry is in the log, not that it is the newest. Clients must also compare with the key on chain, as `safeSeal` does.
+
+**This is a demo**
+
+- Testnet only. All visitors share one chain state; it resets after 15 idle minutes.
+- The demo personas' encryption keys come from public synthetic seeds, on purpose.
+- `safeSeal` downloads and verifies the whole log, so its cost grows with the log.
+- The server relies on QoreChain's public testnet endpoints.
+- `kagami-pq` is not published to npm.
 
 ## Credits
 
-- Copied-key behaviour: first noted publicly by [Ava](https://build.qorechain.io/p/ava) ([repository](https://github.com/ramakrishnanhulk20/ava)).
-
-- `apps/web` was scaffolded with QoreChain's [`create-qorechain-dapp`](https://github.com/qorechain/qorechain-sdk) (`fullstack-web` template).
-- `spikes/s5-window.ts` follows the EVM authorisation window flow in that package's `foundry` template (`scripts/window.ts`).
-- Encryption and chain access use [`@qorechain/qoreseal`](https://github.com/qorechain/qoreseal) and [`@qorechain/sdk`](https://github.com/qorechain/qorechain-sdk).
+- **QoreSeal** ([`@qorechain/qoreseal`](https://github.com/qorechain/qoreseal)) does all sealing and opening; recipient cards are its cards. `safeSeal` only adds checks before it.
+- **QoreChain SDK** ([`@qorechain/sdk`, `@qorechain/evm`, `@qorechain/pqc`](https://github.com/qorechain/qorechain-sdk)) for transactions, EVM authorisation windows and ML-DSA.
+- **QoreChain template and example code:** `apps/web` was scaffolded with `create-qorechain-dapp` (`fullstack-web` template), and `spikes/s5-window.ts` follows the window flow in its `foundry` template (`scripts/window.ts`). No code from the workshop demos is copied.
+- **Ava** ([project](https://build.qorechain.io/p/ava)) for first noting publicly that copied keys are accepted.
+- The log design follows Certificate Transparency (RFC 6962).
+- Built with an AI coding agent.
 
 ## Licence
 
