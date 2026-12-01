@@ -29,3 +29,6 @@ KAGAMIPQ_BUILD_PLAN.md
 
 # log and monitor data
 data/
+
+# unapproved bug write-ups and their repro scripts
+spikes/*-repro.ts
