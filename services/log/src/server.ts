@@ -80,6 +80,7 @@ export function createLogServer(store: LogStore, indexer: Indexer, publicKey: Ui
         const stored = store.storedHead(int("size"));
         return stored ? send(res, 200, stored) : send(res, 404, { error: "no head was stored at that size" });
       }
+      if (path === "/v1/recent") return send(res, 200, { registrations: store.recentRegistrations(Math.min(int("limit", 20), 50)) });
       if (path === "/v1/entries") {
         const from = int("from", 0);
         const limit = Math.min(int("limit", 100), 1000);

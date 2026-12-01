@@ -47,6 +47,12 @@ describe("LogStore", () => {
     expect([again.keyRegistrations, again.keyAddresses.size]).toEqual([3, new Set([entry(1).address, entry(2).address]).size]);
   });
 
+  it("lists the newest registration of each address, newest first", () => {
+    const store = new LogStore(dir(), key);
+    store.append([entry(1), entry(2), { ...entry(3), address: entry(2).address }], 3);
+    expect(store.recentRegistrations(5).map((r) => [r.index, r.address])).toEqual([[2, entry(2).address], [0, entry(1).address]]);
+  });
+
   it("keeps the head it first stored for each size, across restarts and re-signing", () => {
     const d = dir();
     const store = new LogStore(d, key);

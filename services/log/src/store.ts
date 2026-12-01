@@ -71,6 +71,20 @@ export class LogStore {
     }
   }
 
+  /** The latest registration of each of the most recently active addresses, newest first, without the heavy fields. */
+  recentRegistrations(limit: number) {
+    const found: { index: number; address: string; height: number; txHash: string }[] = [];
+    const listed = new Set<string>();
+    for (let index = this.entries.length - 1; index >= 0 && found.length < limit; index--) {
+      const e = this.entries[index]!;
+      if (e.kind !== "kem-register" || listed.has(e.address)) continue;
+      // One busy account must not crowd everyone else out.
+      listed.add(e.address);
+      found.push({ index, address: e.address, height: e.height, txHash: e.txHash });
+    }
+    return found;
+  }
+
   has(entry: LogEntry) {
     return this.ids.has(idOf(entry));
   }
