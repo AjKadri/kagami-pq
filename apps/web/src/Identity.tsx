@@ -114,7 +114,9 @@ export function Identity() {
   }
 
   const settingUp = step !== null;
-  const ready = !!stored?.ready && !!session;
+  const ready = !!stored?.ready;
+  // Coming back: what was done shows at once; the buttons wake up when the chain code has loaded.
+  const loading = ready && !session;
 
   return (
     <section className="identity">
@@ -161,7 +163,7 @@ export function Identity() {
           <label className="stack">{T.seal.label}
             <textarea value={note} maxLength={MAX} rows={2} onChange={(e) => setNote(e.target.value)} />
           </label>
-          <button className="primary calm" onClick={() => void sealIt()} disabled={busy !== null || !note.trim()} aria-busy={busy === "seal"}>
+          <button className="primary calm" onClick={() => void sealIt()} disabled={busy !== null || loading || !note.trim()} aria-busy={busy === "seal"}>
             {busy === "seal" ? <><span className="spinner" aria-hidden="true" />{T.seal.busy}</> : <>{T.seal.button}<span className="arrow" aria-hidden="true">→</span></>}
           </button>
           {stored.sealed && (
@@ -170,7 +172,7 @@ export function Identity() {
               <p className="note">{T.seal.ciphertext(Math.min(SHOWN, stored.sealed.envelope.length), stored.sealed.envelope.length)}</p>
               <pre className="cipher"><code>{stored.sealed.envelope.slice(0, SHOWN)}…</code></pre>
               {stored.opened === undefined
-                ? <button className="primary calm" onClick={() => void openIt()}>{T.seal.open}</button>
+                ? <button className="primary calm" onClick={() => void openIt()} disabled={loading}>{T.seal.open}</button>
                 : <><p className="note">{T.seal.opened}</p><p className="plain">{stored.opened}</p></>}
             </div>
           )}
@@ -178,7 +180,7 @@ export function Identity() {
           <h3>{T.takeover.title}</h3>
           <p className="sentence">{T.takeover.context}</p>
           {!stored.takeover && (
-            <button className="primary" onClick={() => void takeOver()} disabled={busy !== null} aria-busy={busy === "takeover"}>
+            <button className="primary" onClick={() => void takeOver()} disabled={busy !== null || loading} aria-busy={busy === "takeover"}>
               {busy === "takeover" ? <><span className="spinner" aria-hidden="true" />{T.takeover.busy}</> : <>{T.takeover.button}<span className="arrow" aria-hidden="true">→</span></>}
             </button>
           )}
