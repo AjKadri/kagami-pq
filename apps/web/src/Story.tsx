@@ -7,6 +7,7 @@ import type { Verdict } from "kagami-pq";
 import { DEMO_PERSONAS, demoFingerprint, type PersonaId } from "kagami-pq/demo";
 import { CheckAddress } from "./CheckAddress.js";
 import { COPY } from "./copy.js";
+import { progressLine } from "./progress.js";
 import { openFeed } from "./feed.js";
 import { Radar, type Blip } from "./Radar.js";
 import { runR4 } from "./r4.js";
@@ -117,17 +118,20 @@ export function Story() {
     const tappedAt = Date.now();
     let gotHash: (hash: string) => void = () => {};
     const hash = new Promise<string>((resolve) => (gotHash = resolve));
+    let settled = false;
     const sending = sendDemo(action, (h) => {
-      setNote(words.watching);
+      if (!settled) setNote(words.watching);
       gotHash(h);
     });
     // Whichever names the transaction first: the progress report, or the finished answer.
     const txHash = await Promise.race([hash, sending.then((sent) => sent.hash)]);
-    setNote(words.watching);
+    if (!settled) setNote(words.watching);
     const live = txHash ? await Promise.race([alertFor(txHash, rule), sending.then(() => alertFor(txHash, rule))]) : null;
     // Keep listening for a late failure without leaving it unhandled.
     sending.catch((err) => setError((err as Error).message));
     const alert = live?.alert ?? (await lastAlert(who, rule));
+    settled = true;
+    setNote("");
     // Streamed alerts are timed on arrival. One fetched after the page was hidden is timed by when the
     // monitor raised it, counted from the tap; an alert from before the tap does not count.
     const raised = alert?.at ?? null;
@@ -336,7 +340,7 @@ export function Story() {
                 {busy ? <><span className="spinner" aria-hidden="true" />{busyLabel}</> : <>{error ? COPY.tryAgain : BUTTONS[step]}<span className="arrow" aria-hidden="true">→</span></>}
               </button>
             )}
-            {note && <p className="note-live" role="status">{note}</p>}
+            {progressLine(note, !!outcome) && <p className="note-live" role="status">{progressLine(note, !!outcome)}</p>}
             {error && <p className="error" role="alert">{COPY.failed(error)}</p>}
 
             {outcome && (
