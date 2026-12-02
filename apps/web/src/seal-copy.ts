@@ -11,6 +11,7 @@ export const SEAL = {
   counter: (n: number, max: number) => `${n} of ${max} characters`,
   button: "Seal the note",
   busy: "Checking the key…",
+  waitingLog: "Waiting for the log to catch up…",
   invalid: "That is not a QoreChain address. It starts with qor1.",
   empty: "Write a note first.",
   wait: "Give it a few seconds between tries.",

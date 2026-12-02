@@ -1,8 +1,8 @@
 /** Seal a short note to any address with the real safeSeal. Runs in the browser; no wallet, no server write. */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DEMO_PERSONAS } from "kagami-pq/demo";
 import { SEAL } from "./seal-copy.js";
-import { sealNote } from "./vault.js";
+import { onLogWaiting, sealNote } from "./vault.js";
 import { named } from "./words.js";
 import "./story.css";
 import "./seal.css";
@@ -20,7 +20,9 @@ export function SealNote() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<Report | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const last = useRef(0);
+  useEffect(() => onLogWaiting(setWaiting), []);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -84,7 +86,7 @@ export function SealNote() {
             </label>
             <p className="note">{SEAL.counter(note.length, MAX)}</p>
             <button className="primary calm" type="submit" disabled={busy} aria-busy={busy}>
-              {busy ? <><span className="spinner" aria-hidden="true" />{SEAL.busy}</> : <>{SEAL.button}<span className="arrow" aria-hidden="true">→</span></>}
+              {busy ? <><span className="spinner" aria-hidden="true" />{waiting ? SEAL.waitingLog : SEAL.busy}</> : <>{SEAL.button}<span className="arrow" aria-hidden="true">→</span></>}
             </button>
           </form>
           {report && (

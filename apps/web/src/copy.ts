@@ -13,6 +13,7 @@ export const COPY = {
   finished: "That is the whole story.",
   failed: (message: string) => `That did not work: ${message}`,
   tryAgain: "Try again",
+  waitingLog: "Waiting for the log to catch up…",
   stepLabels: ["Keys", "Swap", "Seal", "Copy", "Vault", "Anchor"],
 
   keys: {

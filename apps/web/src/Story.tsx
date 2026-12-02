@@ -13,7 +13,7 @@ import { openFeed } from "./feed.js";
 import { Radar, type Blip } from "./Radar.js";
 import { runR4, unreachableMessage } from "./r4.js";
 import { sendDemo } from "./relay-client.js";
-import { checkAddresses, logHead, MEMBERS, nameOf, newVault, openAs, rotate, sealTo, type Secret } from "./vault.js";
+import { checkAddresses, logHead, onLogWaiting, MEMBERS, nameOf, newVault, openAs, rotate, sealTo, type Secret } from "./vault.js";
 import { named, plainCode } from "./words.js";
 import "./story.css";
 
@@ -95,7 +95,9 @@ export function Story() {
 
   useEffect(() => {
     void refresh();
-    return openFeed<Alert>((alert, { missed }) => arrived.current.push({ alert, at: performance.now(), missed }));
+    const closeFeed = openFeed<Alert>((alert, { missed }) => arrived.current.push({ alert, at: performance.now(), missed }));
+    const stopWaiting = onLogWaiting((waiting) => setNote(waiting ? COPY.waitingLog : ""));
+    return () => { closeFeed(); stopWaiting(); };
   }, [refresh]);
 
   /** The monitor's alert for one transaction: from the stream, or from its history if it was missed. */

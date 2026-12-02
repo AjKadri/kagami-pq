@@ -10,6 +10,7 @@ import {
 } from "kagami-pq";
 import { DEMO_PERSONAS, demoFingerprint, demoSealKeys, type DemoKeyLabel, type PersonaId } from "kagami-pq/demo";
 
+import { allStale, untilFresh } from "./stale.js";
 import { plainCode } from "./words.js";
 
 export const CHAIN_ID = "qorechain-diana";
@@ -36,6 +37,14 @@ export interface Vault {
 }
 
 const STORE = "kagami-vault-v1";
+
+/** The page shows a waiting line while a sealing call waits for the log to catch up. */
+let waitingListener: (waiting: boolean) => void = () => {};
+export const onLogWaiting = (listener: (waiting: boolean) => void) => {
+  waitingListener = listener;
+  return () => { waitingListener = () => {}; };
+};
+const fresh = <T extends { refused: { code: string }[] }>(attempt: () => Promise<T>) => untilFresh(attempt, (r) => allStale(r.refused), { onWaiting: (w) => waitingListener(w) });
 
 /** Members are pinned to the keys Dana already trusts, not to whatever the chain says today. */
 export const newVault = (): Vault => ({ members: MEMBERS.map((id) => ({ id, approved: demoFingerprint(id) })), secrets: [], history: [] });
@@ -75,13 +84,15 @@ export const rootAt = (size: number): string | null =>
 const skippedOf = (refused: Refusal[]) => refused.map((r) => ({ id: idOf(r.address), code: r.code, reason: r.reason }));
 
 async function sealValue(v: Vault, name: string, value: string, version: number, onRefused: "skip" | "throw" = "skip"): Promise<Secret> {
-  const result = await safeSeal({
+  // Ask without throwing, so a stale log can be retried; "throw" is applied to what finally comes back.
+  const result = await fresh(() => safeSeal({
     ...context(v),
     purpose: PURPOSE,
     recipients: v.members.map((m) => ({ address: DEMO_PERSONAS[m.id].address })),
     plaintext: new TextEncoder().encode(value),
-    onRefused,
-  });
+    onRefused: "skip",
+  }));
+  if (onRefused === "throw" && result.refused.length > 0) throw new SafeSealRefused(result.refused);
   return {
     name,
     version,
@@ -188,7 +199,7 @@ export async function sealWithoutLog(v: Vault, id: PersonaId): Promise<{ attacke
 
 /** Seal a short note to one address with nothing pinned: what a stranger's browser would do. Refusals are returned, not thrown. */
 export async function sealNote(address: string, note: string): Promise<{ envelope: string | null; keySha3?: string; refused?: Refusal; head: { treeSize: number } | null }> {
-  const result = await safeSeal({ chainId: CHAIN_ID, log, chain, purpose: "kagami-note", recipients: [{ address }], plaintext: new TextEncoder().encode(note), onRefused: "skip" });
+  const result = await fresh(() => safeSeal({ chainId: CHAIN_ID, log, chain, purpose: "kagami-note", recipients: [{ address }], plaintext: new TextEncoder().encode(note), onRefused: "skip" }));
   return {
     envelope: result.envelope ? envelopeToText(result.envelope) : null,
     keySha3: result.sealedTo[0]?.keySha3 ?? result.refused[0]?.keySha3,
