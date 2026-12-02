@@ -35,15 +35,17 @@ describe("faucet limits", () => {
     expect(sends).toEqual([ADDR(1)]);
   });
 
-  it("one funding per visitor per hour; the next hour is allowed", async () => {
+  it("two fundings per visitor per hour; the third waits, with the right words; the next hour is allowed", async () => {
     let t = 1_000_000;
-    const { service, sends } = setup({ now: () => t });
+    const { service, sends } = setup({ now: () => t, perHour: 2 });
     expect((await service.request(ADDR(1), "ip-1")).status).toBe(200);
-    expect((await service.request(ADDR(2), "ip-1")).status).toBe(429);
-    expect((await service.request(ADDR(3), "ip-2")).status).toBe(200);
-    t += 3_600_001;
     expect((await service.request(ADDR(2), "ip-1")).status).toBe(200);
-    expect(sends).toHaveLength(3);
+    const third = await service.request(ADDR(3), "ip-1");
+    expect(third).toMatchObject({ status: 429, body: { ok: false, error: "two test identities per visitor per hour, and a daily limit for everyone: try again later" } });
+    expect((await service.request(ADDR(4), "ip-2")).status).toBe(200);
+    t += 3_600_001;
+    expect((await service.request(ADDR(3), "ip-1")).status).toBe(200);
+    expect(sends).toHaveLength(4);
   });
 
   it("stops at the daily limit for everyone", async () => {

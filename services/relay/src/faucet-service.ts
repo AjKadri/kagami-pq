@@ -57,7 +57,7 @@ export function createFaucetService(options: FaucetOptions) {
         return { status: 502, body: { ok: false, error: "could not read the faucet's balance, try again" } };
       }
       if (balance - amountUqor < floorUqor) return { status: 503, body: { ok: false, error: "the test faucet is empty for now" } };
-      if (!allow(client)) return { status: 429, body: { ok: false, error: "one test identity per visitor per hour, and a daily limit for everyone: try again later" } };
+      if (!allow(client)) return { status: 429, body: { ok: false, error: "two test identities per visitor per hour, and a daily limit for everyone: try again later" } };
       try {
         const sent = await faucet.send(address, amountUqor);
         remember(address, { ...sent, at: (options.now ?? Date.now)() });
