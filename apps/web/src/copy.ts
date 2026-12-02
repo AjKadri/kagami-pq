@@ -79,7 +79,7 @@ export const COPY = {
     title: "Check the latest anchor yourself",
     context: "Your browser reads the anchored tree heads straight from the contract on QoreChain and holds the log to them.",
     button: "Check the anchor",
-    busy: "Reading the chain…",
+    busy: "Reading the chain (this can take up to 20 seconds)…",
     pass: (count: number | string) => `R4 passed: this log matches all ${count} heads anchored on chain.`,
     fail: "R4 failed: the log does not match what was anchored.",
     latest: (size: number | string, when: string) => `Latest anchor: ${size} entries, ${when}.`,

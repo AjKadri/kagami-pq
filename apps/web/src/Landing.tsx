@@ -262,7 +262,6 @@ export function Landing() {
         <a href="/demo">Open the demo</a>
         <a href={REPO} target="_blank" rel="noreferrer">View on GitHub</a>
         <span>Video (coming)</span>
-        <a href={FILE("AI_USAGE.md")} target="_blank" rel="noreferrer">AI_USAGE.md</a>
         <small>Built for Build Before Q-Day</small>
       </footer>
     </main>
