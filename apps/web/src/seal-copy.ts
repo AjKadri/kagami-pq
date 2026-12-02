@@ -1,5 +1,6 @@
 /** All on-screen words of the /seal page, and the link to it from the end of the story. */
 export const SEAL = {
+  nav: "Seal a note",
   storyLink: "Now seal a note yourself →",
   title: "Seal a note to any address",
   intro: "Enter any QoreChain address and a short note. Your browser checks the log and seals only to a key the log can vouch for.",

@@ -136,7 +136,7 @@ export function Landing() {
       <header className="top">
         <span className="brand"><b aria-hidden="true" />KagamiPQ</span>
         <span className="pill">QoreChain testnet</span>
-        <a href="/demo">Open the demo</a>
+        <nav aria-label="Pages"><a href="/demo">Open the demo</a><a href="/seal">Seal a note</a></nav>
       </header>
 
       <div className="lead">
@@ -148,6 +148,7 @@ export function Landing() {
             <a className="btn primary" href="/demo">Try the live attack, no wallet<span className="arrow" aria-hidden="true">→</span></a>
             <a className="btn" href={REPO} target="_blank" rel="noreferrer">View on GitHub</a>
           </div>
+          <a className="btn tertiary seal-link" href="/seal">Or seal a note to any address →</a>
         </div>
         <LiveRadar />
       </div>
@@ -255,11 +256,15 @@ export function Landing() {
       <div className="band" data-reveal>
         <h2>Swap a key. Watch it get caught.</h2>
         <p>Real testnet transactions, no wallet, about a minute.</p>
-        <a className="btn primary" href="/demo">Try the live attack<span className="arrow" aria-hidden="true">→</span></a>
+        <div className="cta">
+          <a className="btn primary" href="/demo">Try the live attack<span className="arrow" aria-hidden="true">→</span></a>
+          <a className="btn" href="/seal">Seal a note</a>
+        </div>
       </div>
 
       <footer>
         <a href="/demo">Open the demo</a>
+        <a href="/seal">Seal a note</a>
         <a href={REPO} target="_blank" rel="noreferrer">View on GitHub</a>
         <span>Video (coming)</span>
         <small>Built for Build Before Q-Day</small>

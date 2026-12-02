@@ -115,3 +115,12 @@ footer small { margin-left: auto; }
   .frame, .how li, .bento article { transition: none; }
 }
 footer a, .links a, .faq summary, .faq p a, .proof dd a { min-height: 44px; display: inline-flex; align-items: center; }
+
+/* Entry points to /seal. */
+.band .cta { justify-content: center; }
+.words .seal-link { margin-top: .6rem; padding-inline: 0; }
+@media (max-width: 430px) {
+  .landing .top .pill { display: none; }
+  .landing .top nav { gap: .8rem; }
+  .landing .top nav a { white-space: nowrap; }
+}

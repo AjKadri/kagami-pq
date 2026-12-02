@@ -23,6 +23,8 @@ For teams sharing secrets over QoreSeal, and any app that seals to QoreChain add
 1. **Attack it.** Open the [demo](https://kagami.ajkadri.dev/demo) and follow the steps: **Check the keys**, then **Swap Bea's key** (a real testnet transaction, timed on screen) and **Seal to Bea**, which refuses.
 
    The demo runs on shared testnet state. If it was left mid-run, step 1 restores it automatically.
+
+   Then [seal a note to any address](https://kagami.ajkadri.dev/seal): your browser checks the log and seals only to a key the log can vouch for. Most addresses are refused, which is the protection working.
 2. **See what was at stake.** In [free play](https://kagami.ajkadri.dev/demo?free), tap **Swap Cole's key**, then **Compare without the log**. Sealing by address alone sends the new secret to the thief's key.
 3. **Check an attack on chain and in the log.** [This swap](https://explore.qore.network/tx/9546C112C5D0888DA6C09FA3B84BC5C5477C726B9547CAE9010B156C9F387138?network=testnet) (block 11081544) is entry 1439 in the log's [history for Cole](https://kagami.ajkadri.dev/log/v1/address/qor10r8dwnh9fa56qzke4qrltkcqse9amh6k50k35k).
 4. **Check the log cannot be quietly rewritten.** Step 6 of the demo (**Check the anchor**) reads the anchored heads from the contract in your browser and holds the log to them ([one anchor transaction](https://explore.qore.network/tx/0x645412a4f742ec263ccf5477431644a049295f0c7011d65dabc6573e62c01853?network=testnet): 1458 entries, which includes the swap above).

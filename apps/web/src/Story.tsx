@@ -369,6 +369,7 @@ export function Story() {
           <div className="links">
             <button className="tertiary" onClick={restart} disabled={busy}>{COPY.restart}</button>
             <a className="btn tertiary" href="/demo?free">{COPY.freePlay}</a>
+            <a className="btn tertiary" href="/seal">{SEAL.nav}</a>
           </div>
           <p className="synthetic">{COPY.disclaimer}</p>
         </div>
