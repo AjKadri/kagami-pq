@@ -266,7 +266,7 @@ export function Landing() {
         <a href="/demo">Open the demo</a>
         <a href="/seal">Seal a note</a>
         <a href={REPO} target="_blank" rel="noreferrer">View on GitHub</a>
-        <span>Video (coming)</span>
+        <a href="https://youtu.be/DFXtEmHl7lI" target="_blank" rel="noreferrer">Demo video</a>
         <small>Built for Build Before Q-Day</small>
       </footer>
     </main>

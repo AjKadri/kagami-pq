@@ -7,7 +7,7 @@ If someone takes over an account and registers their own encryption key, whateve
 For teams sharing secrets over QoreSeal, and any app that seals to QoreChain addresses.
 
 **Live demo: https://kagami.ajkadri.dev/demo** · [site](https://kagami.ajkadri.dev) · no wallet · synthetic people and secrets · QoreChain testnet · [Get your own test identity](https://kagami.ajkadri.dev/seal)
-**Video:** (link coming)
+**[Demo video](https://youtu.be/DFXtEmHl7lI)**
 
 ## Category requirements (Encrypted Apps)
 
