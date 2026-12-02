@@ -1,0 +1,12 @@
+import { createFaucetService } from "../src/faucet-service.js";
+import { faucetAccount, faucetBalanceUqor, FAUCET_PATH, sendFrom } from "../src/faucet.js";
+import { accountFrom, newMnemonic, balanceUqor } from "../../../apps/web/src/identity/chain.js";
+const me = (await faucetAccount()).native.address;
+const svc = createFaucetService({ faucet: { address: me, balanceUqor: () => faucetBalanceUqor(me), send: (to, u) => sendFrom(FAUCET_PATH, to, u) }, amountUqor: 200_000n, floorUqor: 1_000_000n, perClientPerHour: 1, perDay: 30 });
+const a = (await accountFrom(newMnemonic())).address, b = (await accountFrom(newMnemonic())).address;
+const t = Date.now();
+console.log("status", JSON.stringify(await svc.status()));
+console.log("1st", JSON.stringify(await svc.request(a, "ip-A")), `${Date.now() - t} ms`);
+console.log("repeat", JSON.stringify(await svc.request(a, "ip-A")));
+console.log("2nd address, same ip", JSON.stringify(await svc.request(b, "ip-A")));
+console.log("new identity balance QOR", Number(await balanceUqor(a)) / 1e6);
