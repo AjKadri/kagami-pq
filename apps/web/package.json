@@ -13,7 +13,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@noble/hashes": "^2.4.0",
     "@qorechain/qoreseal": "0.1.0",
+    "@qorechain/qoresign": "0.1.0",
+    "@qorechain/sdk": "0.14.0",
     "kagami-pq": "workspace:*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
