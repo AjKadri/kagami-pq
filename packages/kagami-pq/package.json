@@ -11,7 +11,8 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "build:npm": "node build-npm.mjs"
   },
   "dependencies": {
     "@noble/hashes": "^2.0.0",

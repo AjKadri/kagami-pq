@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "noEmit": false, "declaration": true, "outDir": "npm/dist", "rootDir": "src" },
+  "include": ["src"],
+  "exclude": ["src/demo.ts"]
+}
