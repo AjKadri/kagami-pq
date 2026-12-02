@@ -3,6 +3,7 @@ export const SEAL = {
   nav: "Seal a note",
   storyLink: "Now seal a note yourself →",
   title: "Seal a note to any address",
+  anyHeading: "Or seal a note to any address",
   intro: "Enter any QoreChain address and a short note. Your browser checks the log and seals only to a key the log can vouch for.",
   warning: "Public testnet. Don't put real secrets here.",
   noWallet: "No wallet needed. The note never leaves your browser; only the address is looked up.",

@@ -72,19 +72,21 @@ export async function registerPqcKey(account: Account): Promise<{ hash?: string;
   const tx = await connect(account);
   try {
     const done = await ensurePqcRegistered(tx, { pqcKeypair: account.pqc, rest: REST });
-    return done.txHash ? waitForTx(done.txHash) : {};
+    if (!done.txHash) return {};
+    return done.result?.height ? { hash: done.txHash, height: done.result.height } : waitForTx(done.txHash);
   } finally {
     tx.disconnect();
   }
 }
 
-/** Register an ML-KEM key on the account, signed by the account itself. `onSent` gets the hash before the block. */
-export async function registerKemKey(account: Account, publicKey: Uint8Array, onSent?: (hash: string) => void): Promise<{ hash: string; height: number }> {
+/** Register an ML-KEM key on the account, signed by the account itself. Returns once it is in a block. */
+export async function registerKemKey(account: Account, publicKey: Uint8Array): Promise<{ hash: string; height: number }> {
   const tx = await connect(account);
   try {
-    const sent = await tx.signAndBroadcast([msg.pqc.registerKemKey({ sender: account.address, publicKey })], "auto", undefined, { mode: "sync" });
-    onSent?.(sent.transactionHash);
-    return await waitForTx(sent.transactionHash);
+    // The default mode waits for the block over the node's RPC, which keeps the browser console free of "not found yet" noise.
+    const sent = await tx.signAndBroadcast([msg.pqc.registerKemKey({ sender: account.address, publicKey })], "auto");
+    if (sent.code !== 0) throw new Error(`transaction ${sent.transactionHash} failed: ${sent.rawLog ?? sent.code}`);
+    return sent.height ? { hash: sent.transactionHash, height: sent.height } : await waitForTx(sent.transactionHash);
   } finally {
     tx.disconnect();
   }

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DEMO_PERSONAS } from "kagami-pq/demo";
 import { SEAL } from "./seal-copy.js";
+import { Identity } from "./Identity.js";
 import { onLogWaiting, sealNote } from "./vault.js";
 import { named } from "./words.js";
 import "./story.css";
@@ -71,6 +72,8 @@ export function SealNote() {
         <div className="pitch">
           <h1>{SEAL.title}</h1>
           <p className="sentence">{SEAL.intro}</p>
+          <Identity />
+          <h2 className="seal-heading">{SEAL.anyHeading}</h2>
           <p className="warn" role="note">{SEAL.warning} {SEAL.noWallet}</p>
           <form onSubmit={submit} className="seal-form">
             <label>{SEAL.addressLabel}

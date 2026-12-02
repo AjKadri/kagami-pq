@@ -14,3 +14,23 @@
 .seal .cipher code { font-size: .74rem; overflow-wrap: anywhere; white-space: pre-wrap; }
 @media (min-width: 861px) { .seal .primary { width: auto; } }
 .guided.seal { grid-template-columns: minmax(0, 640px); justify-content: center; }
+
+/* Get a test identity. */
+.identity { display: grid; gap: .7rem; margin: 0 0 2.2rem; padding-bottom: 1.6rem; border-bottom: 1px solid var(--line); }
+.identity h2, .seal-heading { font-size: 1.35rem; margin: 0; }
+.seal-heading { margin: 0 0 .6rem; }
+.identity h3 { font-size: 1.05rem; margin: .9rem 0 0; color: var(--muted); font-weight: 600; }
+.identity .warn { margin: 0; }
+.identity textarea { width: 100%; font: inherit; font-size: .85rem; padding: .5rem .6rem; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); resize: vertical; }
+.identity label.stack { display: grid; gap: .3rem; font-size: .9rem; color: var(--muted); }
+.identity .primary { width: 100%; }
+.identity .progress { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.identity .progress li { color: var(--muted); font-size: .92rem; padding-left: 1.4rem; position: relative; }
+.identity .progress li::before { content: "○"; position: absolute; left: 0; }
+.identity .progress li.now { color: var(--text); }
+.identity .progress li.now::before { content: "●"; color: var(--accent); }
+.identity .progress li.past::before { content: "✓"; color: var(--good); }
+.identity .chip.addr { display: inline-flex; align-items: center; min-height: 44px; padding: .2rem .8rem; border-radius: 999px; border: 1px solid var(--line); color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; text-decoration: none; }
+.identity .plain { font-size: 1rem; overflow-wrap: anywhere; }
+.identity button.tertiary { min-height: 44px; }
+@media (min-width: 861px) { .identity .primary { width: auto; justify-self: start; } }

@@ -50,8 +50,7 @@ say(`7. opened with the identity's key: "${opened}"`);
 if (opened !== "hello from a fresh identity") throw new Error("decrypted text differs");
 
 const pressed = Date.now();
-let hash = "";
-const thief = await registerKemKey(account, account.thiefKeys.mlkemPublicKey, (h) => (hash = h));
+const thief = await registerKemKey(account, account.thiefKeys.mlkemPublicKey);
 say(`8. takeover: thief key registered: tx ${thief.hash} (block ${thief.height})`);
 
 let alert: { rule: string; txHash: string; at: number; message: string } | undefined;
