@@ -48,7 +48,7 @@ export function SealNote() {
           : r.code === "unbound" ? SEAL.unbound
           : r.code === "copied-key" ? SEAL.copied(named(r.firstHolder ?? "another account"))
           : SEAL.refused(named(r.reason));
-        setReport({ tone: "bad", headline, lines: [...(r?.keySha3 ? [SEAL.keyOnChain(fp(r.keySha3))] : []), ...(r?.code === "unbound" ? [SEAL.strict] : [])] });
+        setReport({ tone: "bad", headline, lines: [...(r?.keySha3 ? [SEAL.keyOnChain(fp(r.keySha3))] : [])] });
       }
     } catch (err) {
       setReport({ tone: "bad", headline: SEAL.failed((err as Error).message), lines: [] });

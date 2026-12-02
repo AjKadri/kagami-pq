@@ -1,8 +1,8 @@
 /** All on-screen words of the /seal page, and the link to it from the end of the story. */
 export const SEAL = {
-  storyLink: "Now try it with your own address",
+  storyLink: "Now seal a note yourself →",
   title: "Seal a note to any address",
-  intro: "Type a QoreChain testnet address and a short note. Your browser checks the address's key against the key transparency log, then seals the note to that key, or tells you why it will not.",
+  intro: "Enter any QoreChain address and a short note. Your browser checks the log and seals only to a key the log can vouch for.",
   warning: "Public testnet. Don't put real secrets here.",
   noWallet: "No wallet needed. The note never leaves your browser; only the address is looked up.",
   addressLabel: "Address",
@@ -16,7 +16,7 @@ export const SEAL = {
   tryLabel: "Try:",
   noKey: "Nothing sealed. This address has no encryption key registered.",
   hold: "Nothing sealed yet. This address's key changed moments ago, so it is held back for five minutes.",
-  unbound: "Nothing sealed. This address has a key, but the log has no signed card linking that key to the account.",
+  unbound: "Nothing sealed. This address has a key, but no signed card in the log links it to the account, so KagamiPQ won't trust it. Most addresses land here. That's the protection working.",
   copied: (holder: string) => `Nothing sealed. This key was first registered by ${holder}, so a note sealed to it would reach that account instead.`,
   refused: (reason: string) => `Nothing sealed: ${reason}.`,
   sealed: "Sealed. Only the holder of this key can open it.",
@@ -24,7 +24,6 @@ export const SEAL = {
   keyOnChain: (key: string) => `Key on chain: ${key}.`,
   log: (size: number | string) => `Checked against the log's signed head (${size} entries).`,
   ciphertext: (shown: number, total: number) => `Ciphertext (first ${shown} of ${total} characters):`,
-  strict: "Most addresses with a key land here, because sealing needs a signed card in the log that ties the key to the account. It never seals to a key it cannot tie to an address.",
   back: "Back to the demo",
   failed: (why: string) => `Could not check this address: ${why}`,
 } as const;
