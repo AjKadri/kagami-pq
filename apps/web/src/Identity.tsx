@@ -31,6 +31,8 @@ export function Identity() {
     running.current = true;
     setFailure(null);
     setForgotten(false);
+    // Show progress at once: the first visit downloads the chain code, which takes a while on a slow connection.
+    if (!from?.ready) setStep("funding");
     try {
       const mod = await loadSession();
       let current = from;

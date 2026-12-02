@@ -11,8 +11,11 @@ ExecStart=/usr/bin/node --max-old-space-size=256 /opt/kagami-pq/server.mjs
 # Secrets stay readable by root only; systemd hands copies to this service.
 LoadCredential=accounts.json:/etc/kagami-pq/accounts.json
 LoadCredential=log-key.json:/etc/kagami-pq/log-key.json
+LoadCredential=faucet.json:/etc/kagami-pq/faucet.json
 Environment=ACCOUNTS_PATH=%d/accounts.json
 Environment=LOG_KEY_PATH=%d/log-key.json
+Environment=FAUCET_PATH=%d/faucet.json
+Environment=FAUCET_STATE=%S/kagami-pq/faucet-funded.json
 Environment=LOG_DATA_DIR=%S/kagami-pq/log
 Environment=MONITOR_DATA_DIR=%S/kagami-pq/monitor
 Environment=RELAY_KILL_FILE=%S/kagami-pq/relay-disabled
