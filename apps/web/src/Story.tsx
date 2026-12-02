@@ -7,6 +7,7 @@ import type { Verdict } from "kagami-pq";
 import { DEMO_PERSONAS, demoFingerprint, type PersonaId } from "kagami-pq/demo";
 import { CheckAddress } from "./CheckAddress.js";
 import { COPY } from "./copy.js";
+import { SEAL } from "./seal-copy.js";
 import { progressLine } from "./progress.js";
 import { openFeed } from "./feed.js";
 import { Radar, type Blip } from "./Radar.js";
@@ -360,7 +361,7 @@ export function Story() {
                 {COPY.next(step + 2)}<span className="arrow" aria-hidden="true">→</span>
               </button>
             )}
-            {outcome && step === TITLES.length - 1 && <p className="finished">{COPY.finished}</p>}
+            {outcome && step === TITLES.length - 1 && <p className="finished">{COPY.finished} <a href="/seal">{SEAL.storyLink}</a></p>}
           </div>
 
           <div className="links">

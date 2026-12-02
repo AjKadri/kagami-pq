@@ -185,3 +185,14 @@ export async function sealWithoutLog(v: Vault, id: PersonaId): Promise<{ attacke
   const secret: Secret = { name: "demo", version: 0, envelope: envelopeToText(envelope), sealedTo: [id], skipped: [], sealedAt: "" };
   return { attackerReads: openAs(secret, "attacker").ok, ownerReads: openAs(secret, id).ok, value };
 }
+
+/** Seal a short note to one address with nothing pinned: what a stranger's browser would do. Refusals are returned, not thrown. */
+export async function sealNote(address: string, note: string): Promise<{ envelope: string | null; keySha3?: string; refused?: Refusal; head: { treeSize: number } | null }> {
+  const result = await safeSeal({ chainId: CHAIN_ID, log, chain, purpose: "kagami-note", recipients: [{ address }], plaintext: new TextEncoder().encode(note), onRefused: "skip" });
+  return {
+    envelope: result.envelope ? envelopeToText(result.envelope) : null,
+    keySha3: result.sealedTo[0]?.keySha3 ?? result.refused[0]?.keySha3,
+    refused: result.refused[0],
+    head: result.logHead,
+  };
+}

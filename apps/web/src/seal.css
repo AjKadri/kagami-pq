@@ -1,0 +1,16 @@
+/* /seal only. */
+.seal .pitch { max-width: 640px; }
+.seal .warn { border-left: 4px solid var(--accent); padding: .4rem .8rem; margin: 0 0 1rem; color: var(--text); font-size: .9rem; background: rgba(255, 255, 255, .03); border-radius: 0 8px 8px 0; }
+.seal-form { display: grid; gap: .6rem; margin: 0 0 1rem; }
+.seal-form label { display: grid; gap: .3rem; font-size: .9rem; color: var(--muted); }
+.seal-form input, .seal-form textarea { width: 100%; font: inherit; font-size: .85rem; padding: .5rem .6rem; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.seal-form input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.seal-form textarea { resize: vertical; }
+.seal-form .note { margin: 0; }
+.seal-form .try { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; color: var(--muted); font-size: .85rem; }
+.seal .chip { min-height: 44px; padding: .2rem .8rem; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--accent); }
+.seal .primary { width: 100%; }
+.seal .cipher { margin: 0; overflow-x: auto; max-width: 100%; }
+.seal .cipher code { font-size: .74rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (min-width: 861px) { .seal .primary { width: auto; } }
+.guided.seal { grid-template-columns: minmax(0, 640px); justify-content: center; }
