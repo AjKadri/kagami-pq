@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>KagamiPQ</title>
+  <rect width="64" height="64" rx="14" fill="#05080a"/>
+  <!-- radar ring -->
+  <circle cx="32" cy="32" r="25" fill="none" stroke="#35d6cf" stroke-opacity=".38" stroke-width="3"/>
+  <!-- the mirrored diamond: one half is the other's reflection -->
+  <path d="M32 11 L50 32 L32 53 Z" fill="#35d6cf"/>
+  <path d="M32 11 L14 32 L32 53 Z" fill="#35d6cf" fill-opacity=".38"/>
+  <path d="M32 9 V55" stroke="#05080a" stroke-width="3"/>
+</svg>
