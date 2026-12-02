@@ -1,7 +1,7 @@
 import { mldsa87 } from "@qorechain/pqc";
 import { describe, expect, it } from "vitest";
 import {
-  checkAnchors, consistencyProof, entryLeafHash, logIdOf, rootHash, signTreeHead, sthSigHash,
+  checkAnchors, consistencyProof, LogUnreachable, entryLeafHash, logIdOf, rootHash, signTreeHead, sthSigHash,
   type Anchor, type CheckableLog, type LogEntry, type SignedTreeHead,
 } from "../src/index.js";
 
@@ -68,5 +68,20 @@ describe("R4: the log against its anchors", () => {
   it("refuses a log signed by another key", async () => {
     const report = await checkAnchors(serving(original, stored), "ab".repeat(32), anchors);
     expect(report.ok).toBe(false);
+  });
+
+  it("a log that cannot be reached in time is reported as unreachable, never as a mismatch", async () => {
+    const timeout = () => { throw new LogUnreachable("The operation was aborted due to timeout"); };
+    for (const broken of [{ treeHead: async () => timeout() }, { consistency: async () => timeout() }, { treeHeadAt: async () => timeout() }]) {
+      const report = await checkAnchors({ ...serving(original, stored), ...broken }, logId, anchors);
+      expect(report).toMatchObject({ ok: false, unreachable: true });
+      expect(report.failures.join(" ")).not.toContain("rewritten");
+    }
+  });
+
+  it("a real mismatch is not unreachable", async () => {
+    const forged = original.map((e, i) => (i === 2 ? entry(2, "forged") : e));
+    const report = await checkAnchors(serving(forged, [head(forged, 4), head(forged, 7)]), logId, anchors);
+    expect(report).toMatchObject({ ok: false, unreachable: false });
   });
 });

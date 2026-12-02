@@ -14,14 +14,21 @@ export interface LogSource {
   entries(from: number, limit: number): Promise<{ index: number; entry: LogEntry }[]>;
 }
 
-export function httpSource(base: string): LogSource & {
+/** The log could not be reached or did not answer in time: says nothing about whether it is honest. */
+export class LogUnreachable extends Error {}
+
+export function httpSource(base: string, timeoutMs = 10_000): LogSource & {
   treeHeadAt(size: number): Promise<SignedTreeHead>;
   consistency(first: number, second: number): Promise<string[]>;
 } {
   const get = async (path: string) => {
-    const res = await fetch(base + path, { signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) throw new Error(`log answered HTTP ${res.status} for ${path}`);
-    return res.json() as Promise<any>;
+    try {
+      const res = await fetch(base + path, { signal: AbortSignal.timeout(timeoutMs) });
+      if (!res.ok) throw new LogUnreachable(`log answered HTTP ${res.status} for ${path}`);
+      return (await res.json()) as any;
+    } catch (err) {
+      throw err instanceof LogUnreachable ? err : new LogUnreachable((err as Error).message);
+    }
   };
   return {
     logKey: async () => hexToBytes((await get("/v1/log-key")).publicKey),

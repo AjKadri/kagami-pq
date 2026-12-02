@@ -82,6 +82,7 @@ export const COPY = {
     busy: "Reading the chain (this can take up to 20 seconds)…",
     pass: (count: number | string) => `R4 passed: this log matches all ${count} heads anchored on chain.`,
     fail: "R4 failed: the log does not match what was anchored.",
+    slow: "Couldn't download the log in time; your connection may be slow. Nothing failed.",
     latest: (size: number | string, when: string) => `Latest anchor: ${size} entries, ${when}.`,
     newer: (count: number | string) => `${count} newer entries, including this run's, will be covered by the next daily anchor.`,
     contract: "Anchor contract",

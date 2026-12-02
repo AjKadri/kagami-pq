@@ -6,7 +6,7 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { entryLeafHash } from "./entry.js";
-import { Follower, type LogSource } from "./follower.js";
+import { Follower, LogUnreachable, type LogSource } from "./follower.js";
 import { rootHash, verifyConsistency } from "./merkle.js";
 import { verifyTreeHead, type SignedTreeHead } from "./sth.js";
 
@@ -25,6 +25,8 @@ export interface CheckableLog extends LogSource {
 
 export interface AnchorReport {
   ok: boolean;
+  /** True when the log could not be downloaded in time or at all: the check did not run, which is not a mismatch. */
+  unreachable: boolean;
   /** What failed, in words; empty when everything agreed. */
   failures: string[];
   checks: string[];
@@ -39,9 +41,11 @@ export const sthSigHash = (sth: SignedTreeHead): string => bytesToHex(sha256(hex
 export async function checkAnchors(log: CheckableLog, logId: string, anchors: Anchor[]): Promise<AnchorReport> {
   const failures: string[] = [];
   const checks: string[] = [];
+  let unreachable = false;
   const follower = new Follower(log, logId);
   const report = (): AnchorReport => ({
     ok: failures.length === 0,
+    unreachable,
     failures,
     checks,
     treeSize: follower.size,
@@ -52,7 +56,8 @@ export async function checkAnchors(log: CheckableLog, logId: string, anchors: An
   try {
     await follower.poll();
   } catch (err) {
-    failures.push(`the log does not verify on its own: ${(err as Error).message}`);
+    unreachable = err instanceof LogUnreachable;
+    failures.push(unreachable ? `the log could not be downloaded: ${(err as Error).message}` : `the log does not verify on its own: ${(err as Error).message}`);
     return report();
   }
   const head = follower.head!;
@@ -77,7 +82,15 @@ export async function checkAnchors(log: CheckableLog, logId: string, anchors: An
       continue;
     }
     // The log's own proof that the anchored tree is a prefix of today's.
-    const proof = await log.consistency(anchor.treeSize, head.treeSize);
+    let proof: string[];
+    try {
+      proof = await log.consistency(anchor.treeSize, head.treeSize);
+    } catch (err) {
+      if (!(err instanceof LogUnreachable)) throw err;
+      unreachable = true;
+      failures.push(`${name}: the log could not be reached for its proof: ${err.message}`);
+      return report();
+    }
     if (!verifyConsistency({ first: anchor.treeSize, second: head.treeSize, firstRoot: anchor.rootHash, secondRoot: head.rootHash, proof })) {
       failures.push(`${name}: the consistency proof to the current head does not verify`);
       continue;
@@ -93,6 +106,11 @@ export async function checkAnchors(log: CheckableLog, logId: string, anchors: An
         continue;
       }
     } catch (err) {
+      if (err instanceof LogUnreachable) {
+        unreachable = true;
+        failures.push(`${name}: the log could not be reached for its signed head: ${err.message}`);
+        return report();
+      }
       failures.push(`${name}: the log does not serve the head it signed: ${(err as Error).message}`);
       continue;
     }

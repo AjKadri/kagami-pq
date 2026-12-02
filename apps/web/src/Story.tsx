@@ -11,7 +11,7 @@ import { SEAL } from "./seal-copy.js";
 import { progressLine } from "./progress.js";
 import { openFeed } from "./feed.js";
 import { Radar, type Blip } from "./Radar.js";
-import { runR4 } from "./r4.js";
+import { runR4, unreachableMessage } from "./r4.js";
 import { sendDemo } from "./relay-client.js";
 import { checkAddresses, logHead, MEMBERS, nameOf, newVault, openAs, rotate, sealTo, type Secret } from "./vault.js";
 import { named, plainCode } from "./words.js";
@@ -252,7 +252,9 @@ export function Story() {
     },
 
     async () => {
-      const { report, heads, contract, latestTime } = await runR4();
+      const { report, heads, contract, latestTime } = await runR4().catch((err) => {
+        throw new Error(unreachableMessage(err) ?? (err as Error).message);
+      });
       const latest = heads.at(-1);
       return {
         tone: report.ok ? "good" : "bad",
@@ -342,7 +344,7 @@ export function Story() {
               </button>
             )}
             {progressLine(note, !!outcome) && <p className="note-live" role="status">{progressLine(note, !!outcome)}</p>}
-            {error && <p className="error" role="alert">{COPY.failed(error)}</p>}
+            {error && <p className="error" role="alert">{error === COPY.anchor.slow ? error : COPY.failed(error)}</p>}
 
             {outcome && (
               <div className={`panel ${outcome.tone}`} role="status">
