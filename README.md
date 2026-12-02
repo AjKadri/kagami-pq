@@ -6,7 +6,7 @@ If someone takes over an account and registers their own encryption key, whateve
 
 For teams sharing secrets over QoreSeal, and any app that seals to QoreChain addresses.
 
-**Live demo: https://kagami.ajkadri.dev/demo** · [site](https://kagami.ajkadri.dev) · no wallet · synthetic people and secrets · QoreChain testnet
+**Live demo: https://kagami.ajkadri.dev/demo** · [site](https://kagami.ajkadri.dev) · no wallet · synthetic people and secrets · QoreChain testnet · [Get your own test identity](https://kagami.ajkadri.dev/seal)
 **Video:** (link coming)
 
 ## Category requirements (Encrypted Apps)
@@ -38,6 +38,7 @@ For teams sharing secrets over QoreSeal, and any app that seals to QoreChain add
 
    It should end with `R4 PASS`.
 5. **Check the speed claim.** A swap or copy is flagged within 4 seconds of submission: 20 of 20 runs, slowest 2.5 s ([every run, with tx hashes](docs/m4-latency.json)).
+6. **Get your own test identity.** Open [/seal](https://kagami.ajkadri.dev/seal): no wallet, free test QOR, about a minute. Your browser makes an account, registers its key, seals a note to itself and opens it, then you take over your own account and watch the monitor flag it.
 
 ## The two attacks
 
